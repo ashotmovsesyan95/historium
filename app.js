@@ -252,8 +252,8 @@ const seal = (all, base) => {
   return all;
 };
 // Обводка под указателем: видимая земля народа рисуется отдельно и раздвигается на толщину линии
-const [maskA, maskB, shoreMask, layer] = [0, 1, 2, 3].map(() => document.createElement("canvas"));
-const sheet = cv => { cv.width = c.canvas.width; cv.height = c.canvas.height; const g = cv.getContext("2d"); g.setTransform(c.getTransform()); g.lineJoin = "round"; return g; };
+const [maskA, maskB, layer] = [0, 1, 2].map(() => document.createElement("canvas")); let shoreMask = null;
+const sheet = cv => { const g = cv.getContext("2d"); if (cv.width !== c.canvas.width || cv.height !== c.canvas.height) { cv.width = c.canvas.width; cv.height = c.canvas.height; } else { g.reset(); } g.setTransform(c.getTransform()); g.lineJoin = "round"; return g; };
 const stamp = (g, cv, how) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); if (how) g.globalCompositeOperation = how; g.drawImage(cv, 0, 0); g.restore(); };
 const outline = (tribes, lands) => {
   const dpr = devicePixelRatio || 1, a = sheet(maskA), b = sheet(maskB); b.setTransform(1, 0, 0, 1, 0, 0);
@@ -265,9 +265,11 @@ const outline = (tribes, lands) => {
   // Держава закрывает племя вместе с линией границы: иначе видны щели между соседними контурами
   a.globalCompositeOperation = "destination-out"; a.lineWidth = 2.6 / view.k; for (const l of lands) { a.fill(l.path); a.stroke(l.path); }
   stamp(a, shoreMask, "destination-in");
-  for (let i = 0; i < 16; i++) b.drawImage(maskA, Math.cos(i * Math.PI / 8) * 1.8 * dpr, Math.sin(i * Math.PI / 8) * 1.8 * dpr);
-  b.globalCompositeOperation = "destination-out"; b.drawImage(maskA, 0, 0);
-  stamp(c, maskB);
+  const o = c.getTransform(), x0 = Math.max(0, Math.floor(Math.min(...reach.map(q => q[0])) * o.a + o.e) - 8), y0 = Math.max(0, Math.floor(Math.min(...reach.map(q => q[1])) * o.d + o.f) - 8), w = Math.min(maskA.width, Math.ceil(Math.max(...reach.map(q => q[2])) * o.a + o.e) + 8) - x0, h = Math.min(maskA.height, Math.ceil(Math.max(...reach.map(q => q[3])) * o.d + o.f) + 8) - y0;
+  if (!reach.length || w < 1 || h < 1) return;
+  for (let i = 0; i < 16; i++) b.drawImage(maskA, x0, y0, w, h, x0 + Math.cos(i * Math.PI / 8) * 1.8 * dpr, y0 + Math.sin(i * Math.PI / 8) * 1.8 * dpr, w, h);
+  b.globalCompositeOperation = "destination-out"; b.drawImage(maskA, x0, y0, w, h, x0, y0, w, h);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(maskB, x0, y0, w, h, x0, y0, w, h); c.restore();
 };
 // Все племена года: снизу народы по точкам, сверху карта-источник. Цвет держится за именем, пока не совпал с соседом
 const wildHues = new Map(), composed = new Map();
@@ -417,7 +419,10 @@ const sans = (size, weight = 600) => `${weight} ${size}px system-ui, sans-serif`
 const seen = l => { const [a, b] = toScreen(l.box[0], l.box[1]), [p, q] = toScreen(l.box[2], l.box[3]); return p > 0 && q > 0 && a < W && b < H; };
 
 // Названия: каждое на самой широкой свободной полосе своей земли
-const labels = () => {
+// Названия тоже считаются порциями: yield между землями
+let lettering = 0;
+const labels = () => { lettering++; for (const _ of naming()); };
+const naming = function* () {
   trim();
   const out = [], area = $("stage").getBoundingClientRect();
   // Названия не прячутся под кнопками и карточкой года
@@ -438,7 +443,7 @@ const labels = () => {
   const held = Array.from({ length: rows }, () => []), named = new Set(), dry = Array.from({ length: rows }, () => []);
   if (state.tribes.length) {
     for (const l of state.coast ?? []) if (seen(l)) {
-      const cross = Array.from({ length: rows }, () => []);
+      yield; const cross = Array.from({ length: rows }, () => []);
       for (const r of l.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
         const [ax, ay] = toScreen(...r[i]), [bx, by] = toScreen(...r[j]); if (ay === by) continue;
         for (let q = Math.max(0, Math.ceil(Math.min(ay, by) / ROW)), e = Math.min(rows - 1, Math.ceil(Math.max(ay, by) / ROW) - 1); q <= e; q++) cross[q].push(ax + (q * ROW - ay) / (by - ay) * (bx - ax));
@@ -451,6 +456,7 @@ const labels = () => {
   for (const l of [...landsNow(), ...state.tribes.slice().reverse()]) {
     if ((!l.known && !state.tribes.length) || !seen(l) || (l.box[2] - l.box[0]) * view.k < 22) continue;
     if (l.tribe && named.has(l.key)) continue;
+    yield;
     const cross = Array.from({ length: rows }, () => []);
     for (const [p, q] of l.segs ?? l.rings.flatMap(r => r.map((p, i) => [p, r[(i || r.length) - 1]]))) {
       const [ax, ay] = toScreen(...p), [bx, by] = toScreen(...q); if (ay === by) continue;
@@ -527,12 +533,13 @@ const night = () => {
   c.fillStyle = WHITE; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.fillStyle = "#F2A900"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
 };
 
-let painted = null;
+// Цена контура в точках: по ней рисунок делится на порции
+const weigh = l => l.weight ??= l.rings.reduce((s, r) => s + r.length, 20);
 // На грубой карте берега нет Аральского моря: на общем плане оно рисуется отдельно, в границах до обмеления
 const ARAL = pathOf([[[58.2, 44.3], [58.3, 45.5], [58.9, 46.1], [59.7, 46.4], [60.6, 46.8], [61.7, 46.7], [61.3, 45.9], [61.1, 45], [61.2, 44.3], [60.3, 43.6], [59.3, 43.4], [58.5, 43.6]].map(([a, b]) => [a, -merc(b)])]);
 // Серый, голубой и бирюзовый в бледном виде сливались с морем: для них свои оттенки
 const pales = new Map([["#AEB9C6", "#C6BFBC"], ["#8DB4E2", "#A6C5EC"], ["#7CC6C8", "#98D3D1"]]), pale = h => { if (!pales.has(h)) pales.set(h, '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.62 + 255 * 0.38).toString(16).padStart(2, '0')).join('')); return pales.get(h); };
-const scene = () => {
+const scene = function* () {
   const dpr = devicePixelRatio || 1, { k } = view, plain = () => c.setTransform(dpr, 0, 0, dpr, 0, 0);
   plain(); c.fillStyle = SEA; c.fillRect(0, 0, W, H);
   c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - view.x * k), dpr * (H / 2 - view.y * k));
@@ -540,34 +547,30 @@ const scene = () => {
   const coast = view.k >= 9 && state.coastFine ? state.coastFine.lands : state.coast ?? [];
   const lands = landsNow().filter(seen), tribes = state.tribes.filter(seen);
   // Белая кромка берега у племён, как у держав: линия шире суши, середину закроет заливка
-  if (tribes.length) { c.strokeStyle = WHITE; c.lineWidth = 3.4 / k; for (const l of coast) if (seen(l)) c.stroke(l.path); }
+  if (tribes.length) { c.strokeStyle = WHITE; c.lineWidth = 3.4 / k; for (const l of coast) if (seen(l)) { c.stroke(l.path); yield weigh(l); } }
   c.fillStyle = c.strokeStyle = LAND; c.lineWidth = 1 / k;
-  for (const l of coast) if (seen(l)) { c.fill(l.path); c.stroke(l.path); }
+  for (const l of coast) if (seen(l)) { c.fill(l.path); c.stroke(l.path); yield weigh(l) * 1.5; }
   const wild = tribes.length && coast.length, aral = wild && coast === state.coast;
   if (aral) { c.fillStyle = SEA; c.strokeStyle = WHITE; c.lineWidth = 2.4 / k; c.stroke(ARAL); c.fill(ARAL); }
-  // Слой племён меняется только вместе с видом и годом: при движении мыши берётся готовый
-  const look = [view.x, view.y, view.k, W, H, dpr].join(), same = painted && painted.look === look && painted.tribes === state.tribes && painted.cut === cut && painted.coast === coast;
-  if (wild && same) stamp(c, layer);
-  if (wild && !same) {
-    painted = { look, tribes: state.tribes, cut, coast };
+  if (wild) {
     // Берег с обводкой: она закрывает щели между контурами соседних стран
     const m = sheet(shoreMask), g = sheet(layer); m.lineWidth = 1.2 / k; g.strokeStyle = WHITE; g.lineWidth = (k < 9 ? 1.3 : 1.9) / k;
-    for (const l of coast) if (seen(l)) { m.fill(l.path); m.stroke(l.path); }
+    for (const l of coast) if (seen(l)) { m.fill(l.path); m.stroke(l.path); yield weigh(l) * 1.5; }
     if (aral) { m.globalCompositeOperation = "destination-out"; m.fill(ARAL); m.stroke(ARAL); }
-    for (const l of tribes) { if (l.empty) continue; each(g, l, (who, colour) => { g.fillStyle = pale(colour); g.fill(l.path); if (who !== l.key) return; if (cut?.shut.has(who)) g.clip(cut.shut.get(who), "evenodd"); g.stroke(l.edge ?? l.path); }); }
-    stamp(g, shoreMask, "destination-in"); stamp(c, layer);
+    for (const l of tribes) { if (l.empty) continue; each(g, l, (who, colour) => { g.fillStyle = pale(colour); g.fill(l.path); if (who !== l.key) return; if (cut?.shut.has(who)) g.clip(cut.shut.get(who), "evenodd"); g.stroke(l.edge ?? l.path); }); yield weigh(l) * 1.5 + 400 * (cut?.shares.get(l)?.length ?? 1); }
+    stamp(g, shoreMask, "destination-in"); stamp(c, layer); yield 3000;
   }
-  for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); }
+  for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); yield weigh(l) * 0.5; }
   const tone = Object.fromEntries((state.base ?? []).map(l => [l.key, l.colour]));
   for (const h of heldNow()) {
     const own = tone[h.owner] ?? "#F1F1EF"; c.fillStyle = own; c.fill(h.path); c.save(); c.clip(h.path); plain();
     c.strokeStyle = !tone[h.by] || tone[h.by] === own ? "#5C5C5C" : tone[h.by]; c.lineWidth = 3; c.beginPath();
     const shift = toScreen(0, 0), from = ((shift[0] + shift[1]) % 7 + 7) % 7 - 7;
     for (let x = from; x < W + H; x += 7) { c.moveTo(x, 0); c.lineTo(x - H, H); }
-    c.stroke(); c.restore();
+    c.stroke(); c.restore(); yield 1500;
   }
   c.strokeStyle = WHITE; c.lineWidth = (k < 9 ? 0.8 : 1.3) / k;
-  for (const l of lands) c.stroke(l.edge ?? l.path);
+  for (const l of lands) { c.stroke(l.edge ?? l.path); yield weigh(l); }
 };
 // Обводка земли под указателем: на своём прозрачном листе, сама карта не перерисовывается
 const mark = () => {
@@ -579,32 +582,53 @@ const mark = () => {
   for (const l of over) if (!l.tribe) c.stroke(l.edge ?? l.path);
   if (wild && state.hover && state.hover !== EMPTY && (over.some(l => l.tribe) || !over.length)) outline(tribes, lands);
 };
-// Карта рисуется один раз с запасом по краям (PAD), а при движении сдвигается и растягивается готовый рисунок:
-// заново обводить все границы на каждом кадре слишком долго. Чёткий рисунок делает fresh() после остановки
-const PAD = 0.2, shot = { cv: document.createElement("canvas"), top: document.createElement("canvas"), view: null, crisp: true, cost: 0, at: 0, hover: null };
-shot.g = shot.cv.getContext("2d", { alpha: false }); shot.h = shot.top.getContext("2d");
-const within = (g, fn) => { const main = c, w = W, h = H, was = { ...view }; c = g; W = shot.W; H = shot.H; Object.assign(view, shot.view); try { fn(); } finally { c = main; W = w; H = h; Object.assign(view, was); } };
+// Карта рисуется один раз с запасом по краям (PAD), а при движении сдвигается и растягивается готовый рисунок.
+// Новый рисунок готовится за сценой порциями, по нескольку миллисекунд на кадр, и подменяет старый целиком: движение не замирает.
+// Если запаса не хватило, под рисунком видна общая карта мира (globe), не такая чёткая
+const PAD = 0.25, leaf = () => { const cv = document.createElement("canvas"); return { cv, g: cv.getContext("2d", { alpha: false }), shore: document.createElement("canvas") }; };
+const top = document.createElement("canvas"), topG = top.getContext("2d"), globe = leaf();
+let shot = leaf(), spare = leaf(), job = null, crisp = true, portion = 3000, before = 0, marked = null, last = null;
+const within = (o, g, fn) => { const main = c, w = W, h = H, was = { ...view }, mask = shoreMask; c = g; W = o.W; H = o.H; shoreMask = o.shore; Object.assign(view, o.view); try { return fn(); } finally { c = main; W = w; H = h; shoreMask = mask; Object.assign(view, was); } };
 const same = (a, b) => a?.length === b.length && b.every((v, i) => v === a[i]);
+const size = (cv, w, h) => { if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
+const begin = (o, at, wide, high, facts) => { const dpr = devicePixelRatio || 1; size(o.cv, wide, high); Object.assign(o, { W: wide / dpr, H: high / dpr }, facts, { view: at }); return { o, steps: scene() }; };
+// Одна порция; true, когда рисунок готов
+const work = (j, points) => within(j.o, j.o.g, () => { while (points > 0) { const n = j.steps.next(); if (n.done) return true; points -= n.value + 150; } return false; });
 const render = () => {
-  const dpr = devicePixelRatio || 1, px = Math.ceil(canvas.width * PAD), py = Math.ceil(canvas.height * PAD), data = [state.base, state.tribes, cut, state.coast, HELD.map(h => +(h.from <= state.year && state.year <= h.to)).join(""), canvas.width, canvas.height, dpr];
-  const look = [...data, landsNow(), view.k >= 9 ? state.coastFine : null, view.x, view.y, view.k], now = performance.now();
-  // Видно пустое поле за краем готового рисунка: дорисовать, но не чаще, чем компьютер успевает
-  const bare = () => { const v = shot.view, z = view.k / v.k, x = W / 2 + (v.x - view.x) * view.k, y = H / 2 + (v.y - view.y) * view.k; return (x - shot.W / 2 * z > 1 || y - shot.H / 2 * z > 1 || x + shot.W / 2 * z < W - 1 || y + shot.H / 2 * z < H - 1) && now - shot.at > Math.max(120, shot.cost * 3); };
-  if (!same(shot.data, data) || (shot.crisp && !same(shot.look, look)) || bare()) {
-    const w = canvas.width + px * 2, h = canvas.height + py * 2;
-    for (const cv of [shot.cv, shot.top]) if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    Object.assign(shot, { data, look, view: { ...view }, W: W + px * 2 / dpr, H: H + py * 2 / dpr, hover: null }); within(shot.g, scene);
-    shot.at = performance.now(); shot.cost = shot.at - now;
-    // Настоящая цена рисунка видна только по следующему кадру: видеокарта работает после скрипта
-    let left = 5, last = now; const watch = () => { const n = performance.now(); shot.cost = Math.max(shot.cost, Math.min(500, n - last)); shot.at = last = n; if (--left) requestAnimationFrame(watch); }; requestAnimationFrame(watch);
+  const dpr = devicePixelRatio || 1, px = Math.ceil(canvas.width * PAD), py = Math.ceil(canvas.height * PAD), wide = canvas.width + px * 2, high = canvas.height + py * 2, data = [state.base, state.tribes, cut, state.coast, HELD.map(h => +(h.from <= state.year && state.year <= h.to)).join(""), canvas.width, canvas.height, dpr];
+  const look = [...data, landsNow(), view.k >= 9 ? state.coastFine : null, view.x, view.y, view.k], now = performance.now(), gap = now - before, frameOf = { data, W: W + px * 2 / dpr, H: H + py * 2 / dpr }; before = now;
+  // Сколько запаса осталось по краям, в долях PAD: меньше нуля — видно пустое поле
+  const spareRoom = o => { const z = view.k / o.view.k, x = W / 2 + (o.view.x - view.x) * view.k, y = H / 2 + (o.view.y - view.y) * view.k; return Math.min((o.W / 2 * z - x) / (W * PAD), (x + o.W / 2 * z - W) / (W * PAD), (o.H / 2 * z - y) / (H * PAD), (y + o.H / 2 * z - H) / (H * PAD)); };
+  if (!same(shot.data, data)) {
+    // Другой год или размер окна: старый рисунок уже неверен, ждать нельзя
+    job = null; work(begin(shot, { ...view }, wide, high, { ...frameOf, look }), Infinity); marked = null; crisp = false;
+  } else {
+    const z = view.k / shot.view.k;
+    if (crisp && !same(shot.look, look)) { if (!same(job?.o.look, look)) job = begin(spare, { ...view }, wide, high, { ...frameOf, look }); }
+    else if ((!job || job.o === globe) && (spareRoom(shot) < 0.6 || z > 2.2) && !same(shot.look, look)) {
+      // Рисунок уходит вперёд по ходу движения
+      const ahead = (v, was, side) => last && now - last.at < 100 ? Math.max(-1, Math.min(1, (v - was) * view.k / side / Math.max(1, now - last.at) * 500 / PAD)) * PAD * 0.6 * side / view.k : 0;
+      const at = { x: view.x + ahead(view.x, last?.x, W), y: view.y + ahead(view.y, last?.y, H), k: view.k }; job = begin(spare, at, wide, high, { ...frameOf, look: [...data, landsNow(), look[look.length - 4], at.x, at.y, at.k] });
+    }
+    else if (!job && !same(globe.data, data) && view.k > homeOf("w").k * 1.2) { const k = 1.2 * W / 380; job = begin(globe, { x: 11, y: -34, k }, Math.round(380 * k * dpr), Math.round(216 * k * dpr), { data: null, next: data }); }
+    crisp = false;
+    if (job) {
+      // Порция подстраивается под компьютер: кадр затянулся — следующая меньше
+      if (gap > 24 && gap < 1000) portion = Math.max(400, portion * 0.5); else if (gap < 18) portion = Math.min(9000, portion * 1.04);
+      const o = job.o, done = work(job, portion);
+      // Без этого видеокарта копит команды и выполняет их все разом в конце
+      c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(o.cv, 0, 0, 1, 1, 0, 0, 1, 1);
+      if (done) { job = null; if (o === globe) { if (same(o.next, data)) o.data = data; o.shore.width = o.shore.height = 0; } else if (same(o.data, data)) { [shot, spare] = [spare, shot]; marked = null; } }
+      draw();
+    }
   }
-  shot.crisp = false;
+  last = { x: view.x, y: view.y, at: now };
   const key = state.hover && state.hover !== EMPTY ? state.hover : null;
-  if (key && shot.hover !== key) within(shot.h, mark); shot.hover = key;
-  const v = shot.view, z = view.k / v.k, still = z === 1 && v.x === view.x && v.y === view.y;
+  if (key && marked !== key) { size(top, shot.cv.width, shot.cv.height); within(shot, topG, mark); } marked = key;
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = SEA; c.fillRect(0, 0, canvas.width, canvas.height);
-  const x = still ? -px : ((v.x - view.x) * view.k + W / 2 - shot.W / 2 * z) * dpr, y = still ? -py : ((v.y - view.y) * view.k + H / 2 - shot.H / 2 * z) * dpr;
-  for (const cv of key ? [shot.cv, shot.top] : [shot.cv]) c.drawImage(cv, x, y, cv.width * z, cv.height * z);
+  const show = (o, ...sheets) => { const z = view.k / o.view.k, still = z === 1 && o.view.x === view.x && o.view.y === view.y, x = still ? -px : ((o.view.x - view.x) * view.k + W / 2 - o.W / 2 * z) * dpr, y = still ? -py : ((o.view.y - view.y) * view.k + H / 2 - o.H / 2 * z) * dpr; for (const cv of sheets) c.drawImage(cv, x, y, cv.width * z, cv.height * z); };
+  if (spareRoom(shot) < 0 && same(globe.data, data)) show(globe, globe.cv);
+  show(shot, ...(key ? [shot.cv, top] : [shot.cv]));
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
 };
 const paint = () => {
@@ -624,12 +648,15 @@ const paint = () => {
   }
 };
 let frame = 0;
-const fresh = () => { shot.crisp = true; draw(); };
+const fresh = () => { crisp = true; draw(); };
 const draw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); }); };
 let calm = 0;
-const settle = (wait = 0) => { clearTimeout(calm); const run = () => { labels(); fresh(); detail(); }; // После долгого кадра движение могло ещё не дойти до страницы: два кадра тишины подтверждают остановку
-  const quiet = () => { const mine = calm; requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === calm) run(); })); };
-  if (wait) calm = setTimeout(document.hidden ? run : quiet, Math.max(wait, shot.cost * 1.5)); else run(); };
+const settle = (wait = 0) => { clearTimeout(calm); const run = () => { labels(); fresh(); detail(); };
+  // После движения: названия по нескольку миллисекунд на кадр; новое движение или другой год прерывают счёт
+  const calmly = () => { const mine = calm, turn = ++lettering, it = naming(), go = () => { if (mine !== calm || turn !== lettering) return; const from = performance.now(); while (performance.now() - from < 5) if (it.next().done) { fresh(); detail(); return; } requestAnimationFrame(go); }; go(); };
+  // После долгого кадра движение могло ещё не дойти до страницы: два кадра тишины подтверждают остановку
+  const quiet = () => { const mine = calm; requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === calm) calmly(); })); };
+  if (wait) calm = setTimeout(document.hidden ? run : quiet, wait); else run(); };
 
 // ---------- Движение по карте ----------
 // Сверху над картой лежат кнопки регионов: вид вписан в место под ними
@@ -638,7 +665,7 @@ const homeOf = r => { const v = VIEWS[r], { mid, scale } = REGIONS[r], k = Math.
 const hold = v => { v.k = Math.max(homeOf("w").k * 0.9, Math.min(K_MAX, v.k)); v.x = Math.max(-169, Math.min(191, v.x)); v.y = Math.max(-merc(80), Math.min(-merc(-58), v.y)); return v; };
 let flight = 0;
 const fly = to => {
-  cancelAnimationFrame(flight); clearTimeout(calm);
+  cancelAnimationFrame(flight); clearTimeout(calm); calm = 0;
   const from = { ...view }, start = performance.now(), ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450;
   if (!ms || document.hidden) { Object.assign(view, to); return settle(); }
   const tick = now => {
