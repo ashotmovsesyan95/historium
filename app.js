@@ -22,7 +22,7 @@ const unmerc = y => (2 * Math.atan(Math.exp(y * RAD)) - Math.PI / 2) / RAD;
 const toLine = y => y < 0 ? y + 1 : y, fromLine = n => n <= 0 ? n - 1 : n;
 const clampYear = y => fromLine(Math.max(toLine(FIRST), Math.min(LAST, toLine(y))));
 const fmt = y => y < 0 ? -y + " до н. э." : y + " год";
-const snapOf = year => { const next = SNAPS.find(y => y >= year); return next !== undefined && next - year <= 3 ? next : SNAPS.findLast(y => y <= year) ?? SNAPS[0]; };
+const snapOf = year => { if (RECENT.KEEP[year]) return RECENT.KEEP[year]; const next = SNAPS.find(y => y >= year); return next !== undefined && next - year <= 3 ? next : SNAPS.findLast(y => y <= year) ?? SNAPS[0]; };
 
 const state = { region: "w", year: LAST, base: null, fine: null, shown: null, coast: null, coastFine: null, labels: [], hover: null, step: -10, tribes: [], wildBase: undefined, wildYear: undefined };
 const view = { x: 11, y: 0, k: 3 };
@@ -34,6 +34,8 @@ const project = rings => rings.map(r => r.map(([a, b]) => [a, -merc(b)]));
 const pathOf = rings => { const p = new Path2D(); for (const r of rings) { r.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); } return p; };
 const inside = (rings, a, b) => rings.filter(r => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > b) !== (r[j][1] > b) && a < (r[j][0] - r[i][0]) * (b - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) on = !on; return on; }).length % 2 === 1;
 const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, rings, path: pathOf(rings) }; });
+// Как земля звалась в этом году
+const called = key => RECENT.CALLED.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3] ?? key;
 const heldNow = () => HELD.filter(h => h.from <= state.year && state.year <= h.to);
 const cache = new Map(), flying = new Map(), hues = new Map(), huesOf = new Map();
 // Цвет: прежний, если он не совпал с соседом, затем свой из виджета, затем самый редкий. Соседи — те, чьи границы проходят через одну клетку
@@ -85,7 +87,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798475701, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798482381, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -447,7 +449,7 @@ const labels = () => {
     } });
     if (!runs.length || !l.known || l.empty) continue;
     const fits = (x, y, w) => (line[Math.round(y / ROW)] ?? []).some(r => r[0] <= x - w / 2 && r[1] >= x + w / 2);
-    const words = l.key.split(" "), forms = [[l.key]];
+    const text = l.tribe ? l.key : called(l.key), words = text.split(" "), forms = [[text]];
     if (words.length > 1) { let best = 1, gap = 1e9; for (let i = 1; i < words.length; i++) { const g = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length); if (g < gap) { gap = g; best = i; } } forms.push([words.slice(0, best).join(" "), words.slice(best).join(" ")]); }
     const mid = runs.reduce((s, r) => s + r[2] * (r[1] - r[0]), 0) / runs.reduce((s, r) => s + r[1] - r[0], 0);
     let done = null;
@@ -614,7 +616,7 @@ const point = (x, y) => {
   const held = hit && heldNow().find(h => inside(h.rings, a, b));
   if ((hit?.key ?? null) !== state.hover) { state.hover = hit?.key ?? null; draw(); }
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
-  const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.owner : hit.key;
+  const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.owner : hit.tribe ? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
   if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : hit.spot ? "Племя, народ или культура. Место известно, граница условная" : "Племя, народ или культура. Граница примерная";
   if (held) more.textContent = held.note ?? "Эта часть под контролем: " + held.by;
