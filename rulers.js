@@ -1026,4 +1026,9 @@ Principality of Erfurt=Эрфурт
 Kingdom of Norway=Норвегия
 Free State of Fiume=Фиуме
 Montenegro=Черногория
+Sparta=Спарта
+Argos=Аргос
+Massalia=Массалия
+Roman Kingdom=Римское царство
+Carausius=Рим: Караузий
 `.trim().split("\n").map(s => s.split("=")));
