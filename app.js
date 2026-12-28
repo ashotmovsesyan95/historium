@@ -596,7 +596,7 @@ const render = () => {
     Object.assign(shot, { data, look, view: { ...view }, W: W + px * 2 / dpr, H: H + py * 2 / dpr, hover: null }); within(shot.g, scene);
     shot.at = performance.now(); shot.cost = shot.at - now;
     // Настоящая цена рисунка видна только по следующему кадру: видеокарта работает после скрипта
-    requestAnimationFrame(() => requestAnimationFrame(() => { shot.at = performance.now(); shot.cost = Math.min(500, shot.at - now); }));
+    let left = 5, last = now; const watch = () => { const n = performance.now(); shot.cost = Math.max(shot.cost, Math.min(500, n - last)); shot.at = last = n; if (--left) requestAnimationFrame(watch); }; requestAnimationFrame(watch);
   }
   shot.crisp = false;
   const key = state.hover && state.hover !== EMPTY ? state.hover : null;
@@ -627,7 +627,9 @@ let frame = 0;
 const fresh = () => { shot.crisp = true; draw(); };
 const draw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); }); };
 let calm = 0;
-const settle = (wait = 0) => { clearTimeout(calm); const run = () => { labels(); fresh(); detail(); }; if (wait) calm = setTimeout(run, Math.max(wait, shot.cost * 1.5)); else run(); };
+const settle = (wait = 0) => { clearTimeout(calm); const run = () => { labels(); fresh(); detail(); }; // После долгого кадра движение могло ещё не дойти до страницы: два кадра тишины подтверждают остановку
+  const quiet = () => { const mine = calm; requestAnimationFrame(() => requestAnimationFrame(() => { if (mine === calm) run(); })); };
+  if (wait) calm = setTimeout(document.hidden ? run : quiet, Math.max(wait, shot.cost * 1.5)); else run(); };
 
 // ---------- Движение по карте ----------
 // Сверху над картой лежат кнопки регионов: вид вписан в место под ними
