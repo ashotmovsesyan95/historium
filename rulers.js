@@ -1031,4 +1031,5 @@ Argos=Аргос
 Massalia=Массалия
 Roman Kingdom=Римское царство
 Carausius=Рим: Караузий
+Duchy of Pomerelia=Восточное Поморье
 `.trim().split("\n").map(s => s.split("=")));
