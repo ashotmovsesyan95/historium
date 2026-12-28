@@ -1,6 +1,28 @@
 // Земли, которые в источнике записаны не за государством, а за правителем (LEADER), группой (GROUP), армией или восстанием.
 // В виджете их нет. Слева имя из источника, справа название на карте.
 const RULERS = Object.fromEntries(`
+Later Mayan City-States=Города-государства майя
+Chimu Empire=Чиму
+Cuzco=Куско
+Michoacán=Царство тарасков
+Tenochtitlan=Теночтитлан
+Texcoco=Тескоко
+Aztec Triple Alliance=Империя ацтеков
+Itza Mayans=Майя-ица
+France Antarctique=Антарктическая Франция
+Jesuit Reducciones=Иезуитские редукции
+English Colonial Empire=Английские колонии
+New France=Новая Франция
+New Sweden=Новая Швеция
+State of Buenos Aires=Государство Буэнос-Айрес
+Late Mongol Khanates=Монгольские ханства
+Kartids and Muzaffarids=Карты и Музаффариды
+Kingdom of Ormus=Ормуз
+Bani Yas=Бану-Яс
+Khanate of Kalat=Келатское ханство
+Usfurid Emirate=Усфуриды
+Emirates of Jazira=Эмираты Джазиры
+Emirates of Armenian Highlands=Эмираты Армянского нагорья
 Timur=Держава Тимура
 Nader Shah=Держава Надир-шаха
 Seleucus I Nicator=Держава Селевка I

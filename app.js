@@ -3,7 +3,7 @@
 const { SNAPS, REGIONS, ORDER, RU, EVENTS, CITIES, FIRST } = GEO;
 // Словарь виджета важнее: одна и та же земля должна зваться одинаково
 const nameOf = src => RU[src] ?? RULERS[src] ?? (/^Constantine the Great\s/.test(src) ? RULERS["Constantine the Great"] : undefined);
-SNAPS.push(RECENT.NOW); // карта 2024 года с правками из recent.js
+SNAPS.push(RECENT.NOW, ...RECENT.ADDED); SNAPS.sort((a, b) => a - b); // карта 2024 года с правками из recent.js и свои карты древности
 const $ = id => document.getElementById(id);
 const INK = "#111111", LAND = "#ECECE8", SEA = "#D3E0E8", WHITE = "#FFFFFF";
 const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", "#CBAF92", "#C5CB7C", "#AEB9C6"];
@@ -33,7 +33,7 @@ let W = 0, H = 0;
 const project = rings => rings.map(r => r.map(([a, b]) => [a, -merc(b)]));
 const pathOf = rings => { const p = new Path2D(); for (const r of rings) { r.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); } return p; };
 const inside = (rings, a, b) => rings.filter(r => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > b) !== (r[j][1] > b) && a < (r[j][0] - r[i][0]) * (b - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) on = !on; return on; }).length % 2 === 1;
-const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, rings, path: pathOf(rings) }; });
+const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note, name]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, name, rings, path: pathOf(rings) }; });
 // Как земля звалась в этом году
 const called = key => RECENT.CALLED.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3] ?? key;
 const heldNow = () => HELD.filter(h => h.from <= state.year && state.year <= h.to);
@@ -87,7 +87,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798482381, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798494001, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -111,8 +111,11 @@ const fetchLands = (snap, fine = false) => {
   flying.set(id, job); return job;
 };
 // Племена: своя карта, под державами. Рисуются только имена из TRIBES
-const baseOf = year => year > TRIBES.LAST ? null : (TRIBES.YEARS.findLast(y => y[0] <= year) ?? TRIBES.YEARS[0]).slice(1).join();
-const wilds = new Map();
+const baseOf = year => year > TRIBES.LAST ? null : (TRIBES.YEARS.findLast(y => y[0] <= year) ?? TRIBES.YEARS[0])
+  .slice(1).concat(year >= 1500 ? "driver" : []).join(); // с 1500 года Северная Америка по подробной карте Драйвера
+const wilds = new Map(), wildLand = key => ({ key, known: true, tribe: true, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
+// Археологическая культура: чей это был народ, неизвестно, название дали учёные
+const isCulture = key => /ультур|бронзовый век/.test(key ?? "");
 // Контуры одного племени с двух карт складываются, как их закрашивает холст
 // Стороны длинного контура разложены по полосам широты: проверяются только те, что пересекают нужную
 const bands = new WeakMap();
@@ -137,19 +140,19 @@ const fetchTribes = base => {
   if (!wilds.has(base)) wilds.set(base, Promise.all(base.split(",").map(y => readMap("t" + y))).then(maps => {
     const by = new Map(), done = new Set();
     for (const f of maps.flatMap(m => m.features)) {
-      const key = TRIBES.NAMES[f.properties?.NAME], g = f.geometry; if (!key || !g) continue;
-      let l = by.get(key); if (!l) by.set(key, l = { key, known: true, tribe: true, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
+      const { NAME = "", FROM, TO } = f.properties ?? {}, own = NAME[0] === "@", key = own ? NAME.slice(1) : TRIBES.NAMES[NAME], g = f.geometry; if (!key || !g) continue;
+      const id = own ? NAME + FROM : key; let l = by.get(id); if (!l) by.set(id, l = own ? { ...wildLand(key), own, from: FROM, to: TO } : wildLand(key));
       for (let ring of g.type === "Polygon" ? g.coordinates : g.coordinates.flat()) {
         // Имена датских владений значат здесь только Гренландию
-        if (key === "Инуиты" && !(ring.some(p => p[1] > 70) && ring.every(p => p[0] < -10))) continue;
-        const same = key + ring.length + ring[0] + ring[1]; if (done.has(same)) continue; done.add(same);
+        if (!own && key === "Инуиты" && !(ring.some(p => p[1] > 70) && ring.every(p => p[0] < -10))) continue;
+        const same = id + ring.length + ring[0] + ring[1]; if (done.has(same)) continue; done.add(same);
         if (ring.every(p => p[0] < -168.5)) ring = ring.map(([a, b]) => [a + 360, b]);
         const pts = ring.map(([a, b]) => [a, -merc(b)]), q = l.box; let twice = 0;
         pts.forEach(([a, b], i) => { const n = pts[(i + 1) % pts.length]; twice += a * n[1] - n[0] * b; if (a < q[0]) q[0] = a; if (b < q[1]) q[1] = b; if (a > q[2]) q[2] = a; if (b > q[3]) q[3] = b; });
         l.area += Math.abs(twice); l.rings.push(pts);
       }
     }
-    const lands = [...by.values()].sort((a, b) => b.area - a.area);
+    const lands = [...by.values()].sort((a, b) => !!a.own - !!b.own || b.area - a.area);
     for (const l of lands) l.path = pathOf(l.rings);
     return lands;
   }).catch(e => { wilds.delete(base); throw e; }));
@@ -179,7 +182,7 @@ const cellsOf = year => {
     l.rings.push(p.map(q => [q.x, q.y]));
     p.forEach((q, i) => { const w = p[(i + 1) % p.length], o = l.box; if (q.by) l.near.add(q.by); if (q.by !== s.name) l.segs.push([[w.x, w.y], [q.x, q.y]]); if (q.x < o[0]) o[0] = q.x; if (q.y < o[1]) o[1] = q.y; if (q.x > o[2]) o[2] = q.x; if (q.y > o[3]) o[3] = q.y; });
   }
-  for (const l of by.values()) { l.path = pathOf(l.rings); l.edge = new Path2D(); for (const [a, b] of l.segs) { l.edge.moveTo(...a); l.edge.lineTo(...b); } }
+  for (const l of by.values()) l.path = pathOf(l.rings);
   return [...by.values()];
 };
 // Суша на сетке 0,2°, чтобы быстро искать ближайшую воду
@@ -209,26 +212,33 @@ const toShore = (base, lands) => {
   });
   shores.set(base, out); return out;
 };
-// Граница народа: только там, где по одну сторону его земля, а по другую чужая
-const sealed = new Map(), probe = document.createElement("canvas").getContext("2d");
+// Поправки к карте-источнику (MOVES и PARTS в tribes.js): кусок отдаётся другому народу или не рисуется
+const half = (r, i, at, more) => r.flatMap((p, n) => { const q = r[(n + 1) % r.length], on = more ? p[i] >= at : p[i] <= at, next = more ? q[i] >= at : q[i] <= at, out = on ? [p] : []; if (on !== next) { const k = (at - p[i]) / (q[i] - p[i]); out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); } return out; });
+const amend = (lands, year) => {
+  const on = q => q[1] <= year && year <= q[2], moves = TRIBES.MOVES.filter(on), cuts = TRIBES.PARTS.filter(on), gone = [];
+  const out = lands.filter(l => !l.own || (l.from <= year && year <= l.to)).map(l => {
+    if (l.own) return l; const mine = moves.filter(q => q[0] === "*" || q[0] === l.key), split = cuts.filter(q => q[0] === l.key); if (!mine.length && !split.length) return l;
+    let rings = l.rings.filter(r => { const xs = r.map(p => p[0]), ys = r.map(p => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = unmerc(-(Math.min(...ys) + Math.max(...ys)) / 2), to = mine.find(q => q[3][0] <= x && x <= q[3][2] && q[3][1] <= y && y <= q[3][3]); if (to?.[4]) gone.push([to[4], r]); return !to; });
+    for (const [, , , side, at, to] of split) { const i = side === "y" ? 1 : 0, line = i ? -merc(at) : at, more = side === "x"; if (to) for (const r of rings) { const p = half(r, i, line, more); if (p.length > 2) gone.push([to, p]); } rings = rings.map(r => half(r, i, line, !more)).filter(r => r.length > 2); }
+    return rings.length === l.rings.length && !split.length ? l : { ...l, rings, path: pathOf(rings) };
+  }).filter(l => l.rings.length);
+  for (const [key, r] of gone) {
+    let i = out.findIndex(l => l.key === key && !l.own), l = i < 0 ? wildLand(key) : out[i]; const xs = r.map(p => p[0]), ys = r.map(p => p[1]), rings = [...l.rings, r];
+    l = { ...l, rings, path: pathOf(rings), box: [Math.min(l.box[0], ...xs), Math.min(l.box[1], ...ys), Math.max(l.box[2], ...xs), Math.max(l.box[3], ...ys)] }; if (i < 0) out.push(l); else out[i] = l;
+  }
+  return out;
+};
+// Граница земли из нескольких контуров: только там, где по одну сторону она, а по другую чужая
+const sealed = new Map();
 const seal = (all, base) => {
   const by = new Map(); for (const l of all) by.has(l.key) ? by.get(l.key).push(l) : by.set(l.key, [l]);
-  // Земля, которую сверху закрыл сосед, уже не своя: на таком стыке граница нужна.
-  // Сетка 0,25° сразу отвечает вдали от границ, точный расчёт нужен только рядом с ними
-  const drawn = all.filter(l => !l.spot), set = drawn.map(l => l.key).join(), K = 4, w = 380 * K, h = 300 * K, of = new Map([[0, null]]); let d = null;
-  const cover = () => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d", { willReadFrequently: true }); g.setTransform(K, 0, 0, K, 182 * K, 150 * K); drawn.forEach((l, i) => { const n = (i + 1) * 8 + 0x100000; g.fillStyle = "#" + n.toString(16); g.fill(l.path); of.set(((n & 255) << 16 | n & 65280 | n >> 16 | 0xFF000000) >>> 0, l); }); return new Uint32Array(g.getImageData(0, 0, w, h).data.buffer); };
-  const top = (x, y) => {
-    d ??= cover(); const i = Math.floor((x + 182) * K), j = Math.floor((y + 150) * K), v = d[j * w + i];
-    if (i > 0 && j > 0 && i < w - 1 && j < h - 1 && of.has(v)) { let same = true; for (let b = -1; b <= 1 && same; b++) for (let a = -1; a <= 1; a++) if (d[(j + b) * w + i + a] !== v) { same = false; break; } if (same) return of.get(v); }
-    return drawn.findLast(o => x >= o.box[0] && x <= o.box[2] && y >= o.box[1] && y <= o.box[3] && probe.isPointInPath(o.path, x, y));
-  };
   for (const same of by.values()) {
     if (same.length === 1 && same[0].rings.length === 1) continue;
     // От года к году меняется мало: готовая граница берётся из памяти
-    const id = same[0].key, sign = base + set + same.map(l => l.spot ? l.rings.join() : l.rings.length).join(), was = sealed.get(id);
+    const id = same[0].key, sign = base + same.map(l => l.rings.length).join(), was = sealed.get(id);
     if (was?.sign === sign) { same.forEach((l, i) => { l.edge = was.edges[i]; }); continue; }
     const parts = same.flatMap(l => l.rings.map(r => ({ l, r, x0: Math.min(...r.map(p => p[0])), x1: Math.max(...r.map(p => p[0])), y0: Math.min(...r.map(p => p[1])), y1: Math.max(...r.map(p => p[1])) })));
-    const mine = (parts, x, y) => { const near = parts.filter(p => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1), has = l => inUnion(near.filter(p => p.l === l).map(p => p.r), x, y); if (same.some(l => l.spot && has(l))) { const o = drawn.length ? top(x, y) : null; return !o || o.key === same[0].key; } return same.some(l => !l.spot && has(l)); };
+    const mine = (parts, x, y) => { const near = parts.filter(p => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1), has = l => inUnion(near.filter(p => p.l === l).map(p => p.r), x, y); return same.some(has); };
     for (const l of same) {
       l.edge = new Path2D();
       for (const r of l.rings) {
@@ -275,8 +285,8 @@ const outline = (tribes, lands) => {
 const wildHues = new Map(), composed = new Map();
 const compose = (base, lands, year) => {
   const id = base + ":" + year + !!state.coast; if (composed.has(id)) return composed.get(id);
-  lands = toShore(base, lands);
-  const drawn = lands.filter(l => { const t = TRIBES.LIMITS[l.key]; return !t || (t[0] <= year && year <= t[1]); }).map(l => ({ ...l })), spots = cellsOf(year), mine = new Map(), used = HUES.map(() => 0), grid = new Map();
+  lands = amend(toShore(base, lands), year);
+  const drawn = lands.filter(l => { const t = l.own ? null : TRIBES.LIMITS[l.key]; return !t || (t[0] <= year && year <= t[1]); }).map(l => ({ ...l })), spots = cellsOf(year), mine = new Map(), used = HUES.map(() => 0), grid = new Map();
   // Прорезь в контуре источника, где по точкам живёт тот же народ, закрывается: иначе там чужой цвет и половина границы
   for (const l of drawn) {
     const own = spots.find(s => s.key === l.key); if (!own || l.rings.length < 2) continue;
@@ -293,14 +303,19 @@ const compose = (base, lands, year) => {
     used[i]++; mine.set(l.key, i); wildHues.set(l.key, i); l.colour = HUES[i];
     if (!l.spot) for (const c of own) { if (!grid.has(c)) grid.set(c, new Set()); grid.get(c).add(i); }
   }
-  const all = seal([...spots, ...drawn], base + !!state.coast); composed.set(id, all); if (composed.size > 40) composed.delete(composed.keys().next().value);
+  const all = [...spots, ...drawn]; composed.set(id, all); if (composed.size > 40) composed.delete(composed.keys().next().value);
   return all;
+};
+// Подписи под картой: какие заливки сейчас на ней есть
+const tellWild = () => {
+  const K = 4, on = !state.tribes.length || !cut ? [] : cut.parts.filter(o => { if (!o.owner || o.owner === EMPTY || o.size < 6) return false; const [a, b] = toScreen(o.x0 / K - 182, o.y0 / K - 150), [p, q] = toScreen((o.x1 + 1) / K - 182, (o.y1 + 1) / K - 150); return p > 0 && q > 0 && a < W && b < H; });
+  $("wild").hidden = !on.some(o => !isCulture(o.owner)); $("cult").hidden = !on.some(o => isCulture(o.owner));
 };
 const showTribes = () => {
   const { year } = state, base = baseOf(year); if (state.wildYear === year) return;
   state.wildYear = year; if (base === null) { state.wildBase = null; state.tribes = []; return; }
   if (state.wildBase !== base) state.tribes = compose("", [], year);
-  fetchTribes(base).then(l => { if (state.wildYear !== year) return; state.wildBase = base; state.tribes = compose(base, l, year); $("wild").hidden = false; labels(); draw(); }).catch(e => { console.warn("Племена не загрузились", e); if (state.wildYear === year) { state.wildYear = undefined; labels(); fresh(); } });
+  fetchTribes(base).then(l => { if (state.wildYear !== year) return; state.wildBase = base; state.tribes = compose(base, l, year); labels(); draw(); }).catch(e => { console.warn("Племена не загрузились", e); if (state.wildYear === year) { state.wildYear = undefined; labels(); fresh(); } });
 };
 // Земля по точкам делится по близости, поэтому между державами народу доставались обрывки за морем и за чужой страной.
 // Здесь видимая суша режется на связные куски: далёкий от места народа кусок отходит соседу, а без соседа остаётся без имени
@@ -319,11 +334,20 @@ const trim = () => {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(m.canvas, 0, 0);
   const d = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer), id = new Int16Array(w * h).fill(-1), part = new Int32Array(w * h).fill(-1), parts = [], stack = new Int32Array(w * h);
   for (let i = 0; i < d.length; i++) { const v = d[i]; if (v >>> 24 !== 255) continue; const n = ((v & 255) << 16 | v & 65280 | v >> 16 & 255) - 0x100000; if (n >= 8 && n % 8 === 0 && n / 8 <= cells.length) id[i] = n / 8 - 1; }
+  // На стыках цвета смешаны: там хозяин ищется точно, иначе узкие полоски у границ держав остаются серыми
+  const tiles = new Map(), tile = (x, y) => Math.floor(x / 5) * 1000 + Math.floor(y / 5);
+  const boxOf = rings => { let a = 1e9, b = 1e9, p = -1e9, q = -1e9; for (const r of rings) for (const [x, y] of r) { if (x < a) a = x; if (x > p) p = x; if (y < b) b = y; if (y > q) q = y; } return [a, b, p, q]; };
+  const lay = (item, [a, b, p, q]) => { for (let x = Math.floor(a / 5); x <= Math.floor(p / 5); x++) for (let y = Math.floor(b / 5); y <= Math.floor(q / 5); y++) { const n = x * 1000 + y; tiles.has(n) ? tiles.get(n).push(item) : tiles.set(n, [item]); } };
+  cells.forEach((q, i) => lay({ i, box: boxOf(q.rings), rings: q.rings }, boxOf(q.rings))); for (const l of base) lay({ i: -1, box: l.box, rings: l.rings }, l.box);
+  for (let i = 0; i < d.length; i++) {
+    if (id[i] >= 0 || d[i] >>> 24 !== 255 || !(d[i] & 0xFFFFFF)) continue; const x = (i % w + 0.5) / K + X, y = (Math.floor(i / w) + 0.5) / K + Y;
+    const hit = tiles.get(tile(x, y))?.findLast(q => x >= q.box[0] && x <= q.box[2] && y >= q.box[1] && y <= q.box[3] && (q.i < 0 ? inside : inUnion)(q.rings, x, y)); if (hit && hit.i >= 0) id[i] = hit.i;
+  }
   const spots = TRIBES.SPOTS.filter(s => s.from <= state.wildYear && state.wildYear <= s.to).flatMap(s => s.at.map(([a, b]) => ({ name: s.name === "-" ? EMPTY : s.name, x: a < -169 ? a + 360 : a, y: -merc(b), km: 111.2 * Math.cos(b * RAD) })));
   for (const q of cells) if (q.l.spot) q.at = spots.find(o => o.name === q.l.key && inside(q.rings, o.x, o.y));
   for (let i = 0; i < id.length; i++) {
     if (id[i] < 0 || part[i] >= 0) continue;
-    const q = cells[id[i]], me = parts.length, o = { cell: id[i], near: 1e9, size: 0, x0: w, x1: 0, y0: h, y1: 0, beside: new Map() }; let top = 0; parts.push(o); stack[top++] = i; part[i] = me;
+    const q = cells[id[i]], me = parts.length, o = { cell: id[i], first: i, near: 1e9, size: 0, x0: w, x1: 0, y0: h, y1: 0, beside: new Map() }; let top = 0; parts.push(o); stack[top++] = i; part[i] = me;
     while (top) {
       const p = stack[--top], x = p % w, y = (p - x) / w; o.size++; if (x < o.x0) o.x0 = x; if (x > o.x1) o.x1 = x; if (y < o.y0) o.y0 = y; if (y > o.y1) o.y1 = y;
       if (q.at) o.near = Math.min(o.near, Math.hypot((x + 0.5) / K + X - q.at.x, (y + 0.5) / K + Y - q.at.y) * q.at.km);
@@ -331,7 +355,7 @@ const trim = () => {
     }
   }
   // Случайная точка: на стыке двух цветов получился третий
-  for (const o of parts) if (o.size < 4 && !inUnion(cells[o.cell].rings, (o.x0 + o.x1 + 1) / 2 / K + X, (o.y0 + o.y1 + 1) / 2 / K + Y)) o.noise = true;
+  for (const o of parts) if (o.size < 4 && !inUnion(cells[o.cell].rings, (o.x0 + o.x1 + 1) / 2 / K + X, (o.y0 + o.y1 + 1) / 2 / K + Y) && !inUnion(cells[o.cell].rings, (o.first % w + 0.5) / K + X, (Math.floor(o.first / w) + 0.5) / K + Y)) o.noise = true;
   // Соседи: через линию границы шириной до двух точек, но не через державу и не через воду
   const open = v => v >>> 24 === 255 && (v & 0xFFFFFF) !== 0;
   for (let p = 0; p < part.length; p++) if (part[p] >= 0) for (const e of [1, w]) for (let n = 1; n < 4; n++) { const t = p + e * n; if (t >= part.length || !open(d[t])) break; const a = part[p], b = part[t]; if (b < 0) continue; if (a !== b) { parts[a].beside.set(b, (parts[a].beside.get(b) ?? 0) + 1); parts[b].beside.set(a, (parts[b].beside.get(a) ?? 0) + 1); } break; }
@@ -362,18 +386,16 @@ const trim = () => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (bits[(y - y0) * wide + x - x0]) { const from = x; while (x <= x1 && bits[(y - y0) * wide + x - x0]) x++; path.rect(from / K + X, y / K + Y, (x - from) / K, 1 / K); }
     return path;
   };
-  const gifts = new Map(), of = new Map(tribes.map(l => [l, new Map()]));
-  parts.forEach((o, i) => { const { l } = cells[o.cell]; if (!l.spot || o.noise) return; const by = of.get(l), who = o.owner ?? null; by.has(who) ? by.get(who).push(i) : by.set(who, [i]); if (who && who !== l.key) gifts.has(who) ? gifts.get(who).push(i) : gifts.set(who, [i]); });
-  const all = new Path2D(); all.rect(-400, -400, 900, 800);
+  const of = new Map(tribes.map(l => [l, new Map()]));
+  parts.forEach((o, i) => { const { l } = cells[o.cell]; if (!l.spot || o.noise) return; const by = of.get(l), who = o.owner ?? null; by.has(who) ? by.get(who).push(i) : by.set(who, [i]); });
   const lists = tribes.map(l => l.spot ? [...of.get(l)].filter(([who]) => who).map(([who, list]) => ({ who, clip: area(list, of.get(l).size === 1, l) })) : null), order = new Map(tribes.map((l, i) => [l, i])), at = cells.map(q => order.get(q.l));
-  const shut = new Map([...gifts].map(([who, list]) => { const p = new Path2D(all); p.addPath(area(list)); return [who, p]; }));
   // Чья земля в точке: ближайшая клетка того же контура
   const who = (index, l, x, y) => {
     if (!l.spot) return l.key; const i = Math.floor((x - X) * K), j = Math.floor((y - Y) * K); let best = 9, name = null;
     for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const n = part[(j + b) * w + i + a]; if (n >= 0 && at[parts[n].cell] === index && a * a + b * b < best) { best = a * a + b * b; name = parts[n].owner ?? null; } }
     return name;
   };
-  const made = { lists, shut, who, parts: parts.map(o => ({ ...o, name: cells[o.cell].l.key, spot: !!cells[o.cell].l.spot, near: Math.round(o.near), beside: [...o.beside].map(([b, n]) => [cells[parts[b].cell].l.key, n]) })) }; use(made); trims.set(sign, made); if (trims.size > 30) trims.delete(trims.keys().next().value);
+  const made = { lists, who, parts: parts.map(o => ({ ...o, name: cells[o.cell].l.key, spot: !!cells[o.cell].l.spot, near: Math.round(o.near), beside: [...o.beside].map(([b, n]) => [cells[parts[b].cell].l.key, n]) })) }; use(made); trims.set(sign, made); if (trims.size > 30) trims.delete(trims.keys().next().value);
 };
 // Земля одного контура по кускам: каждому куску свой хозяин
 const each = (g, l, paint) => { const list = cut?.shares.get(l); if (!list) { g.save(); paint(l.key, l.colour); return g.restore(); } for (const o of list) { g.save(); g.clip(o.clip); paint(o.who, cut.colours.get(o.who)); g.restore(); } };
@@ -387,7 +409,7 @@ let turn = 0, loadTimer = 0;
 const tellSnap = () => { const s = state.shown; $("snap").hidden = s === null || s === undefined || s === state.year || s === RECENT.NOW; $("snap").textContent = $("snap").hidden ? "" : "Границы на " + (s < 0 ? -s + " до н. э." : s + " г."); };
 const showBase = (snap, lands) => { state.base = lands; state.shown = snap; state.hover = null; $("tip").hidden = true; status(null); tellSnap(); settle(); };
 const load = async () => {
-  const mine = ++turn, snap = wanted(); clearTimeout(loadTimer); showTribes(); $("wild").hidden = !state.tribes.length;
+  const mine = ++turn, snap = wanted(); clearTimeout(loadTimer); showTribes(); if (!state.tribes.length) tellWild();
   if (state.shown === snap) { tellSnap(); return status(null); }
   const ready = cache.get(snap + "|b");
   if (ready) { showBase(snap, ready); return ahead(); }
@@ -415,6 +437,7 @@ const landsNow = () => state.fine?.snap === state.shown && view.k >= 9 ? state.f
 const toScreen = (x, y) => [W / 2 + (x - view.x) * view.k, H / 2 + (y - view.y) * view.k];
 const toMap = (x, y) => [view.x + (x - W / 2) / view.k, view.y + (y - H / 2) / view.k];
 const geo = (lon, lat) => toScreen(lon < -169 ? lon + 360 : lon, -merc(lat));
+const letters = (o, size) => o.tribe ? (isCulture(o.key) ? "italic " : "") + sans(size, 500) : sans(size);
 const sans = (size, weight = 600) => `${weight} ${size}px system-ui, sans-serif`;
 const seen = l => { const [a, b] = toScreen(l.box[0], l.box[1]), [p, q] = toScreen(l.box[2], l.box[3]); return p > 0 && q > 0 && a < W && b < H; };
 
@@ -423,7 +446,7 @@ const seen = l => { const [a, b] = toScreen(l.box[0], l.box[1]), [p, q] = toScre
 let lettering = 0;
 const labels = () => { lettering++; for (const _ of naming()); };
 const naming = function* () {
-  trim();
+  trim(); tellWild();
   const out = [], area = $("stage").getBoundingClientRect();
   // Названия не прячутся под кнопками и карточкой года
   const taken = [$("kinds"), $("card"), $("zoom"), ...$("legend").children].map(n => n.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - area.left - 4, b.top - area.top - 4, b.width + 8, b.height + 8]);
@@ -437,6 +460,19 @@ const naming = function* () {
       taken.push([x - 8, y - 8, 16, 16]); put({ kind: "spot", x, y });
       c.font = sans(14); const w = c.measureText(e[4]).width + 16, t = 24, p = [[x + 11, y - 12], [x - 11 - w, y - 12], [x - w / 2, y + 11], [x - w / 2, y - 35]].find(q => free(q[0], q[1], w, t));
       if (p) { taken.push([p[0] - 3, p[1] - 3, w + 6, t + 6]); put({ kind: "pill", text: e[4], x: p[0] + w / 2, y: p[1] + t / 2, w, t }); }
+    }
+  }
+  // Имя непризнанной республики: на самой широкой строке контура, если помещается
+  for (const h of heldNow()) if (h.name) {
+    const text = h.name.replace(/^.*\((.+)\)$/, "$1"), words = text.split(" "), half = Math.ceil(words.length / 2), forms = [[text], ...(words.length > 1 ? [[words.slice(0, half).join(" "), words.slice(half).join(" ")]] : [])];
+    const pts = h.rings.map(r => r.map(q => toScreen(...q))), ys = pts.flat().map(q => q[1]), low = Math.min(...ys), high = Math.max(...ys), spans = [];
+    if (high < 0 || low > H) continue;
+    for (let i = 1; i < 12; i++) { const y = low + (high - low) * i / 12, xs = pts.flatMap(r => r.flatMap(([ax, ay], n) => { const [bx, by] = r[(n + 1) % r.length]; return (ay > y) !== (by > y) ? [ax + (y - ay) / (by - ay) * (bx - ax)] : []; })).sort((a, b) => a - b); for (let n = 0; n + 1 < xs.length; n += 2) spans.push([xs[n], xs[n + 1], y]); }
+    spans.sort((a, b) => b[1] - b[0] - a[1] + a[0]); let done = false;
+    for (const size of [15, 13, 11]) for (const lines of done ? [] : forms) {
+      c.font = letters({ key: text }, size); const w = Math.max(...lines.map(q => c.measureText(q).width)), t = size * 1.15 * lines.length; if (high - low < t * 1.3) continue;
+      const s = spans.find(([a, b, y]) => b - a > w + 4 && free((a + b - w) / 2 - 3, y - t / 2 - 2, w + 6, t + 4)); if (!s) continue;
+      const x = (s[0] + s[1]) / 2; done = true; put({ kind: "land", key: text, lines, size, x, y: s[2], w, t }); taken.push([x - w / 2 - 3, s[2] - t / 2 - 2, w + 6, t + 4]); break;
     }
   }
   const ROW = 5, rows = Math.ceil(H / ROW);
@@ -481,14 +517,14 @@ const naming = function* () {
     let done = null;
     for (const size of l.tribe ? [20, 17, 15, 13, 11, 10] : [20, 17, 15, 13, 11]) {
       for (const lines of forms) {
-        c.font = sans(size); const w = Math.max(...lines.map(t => c.measureText(t).width)), t = size * 1.15 * lines.length; let top = -1e9;
+        c.font = letters(l, size); const w = Math.max(...lines.map(t => c.measureText(t).width)), t = size * 1.15 * lines.length; let top = -1e9;
         for (const [a, b, y] of runs) {
           // Крупные буквы только там, где вокруг них просторно
           if (b - a < w * (size > 15 ? 1.5 : 1) + 4) continue;
           for (const f of [0.5, 0.25, 0.75, 0, 1]) {
             const x = a + w / 2 + 2 + (b - a - w - 4) * f, score = Math.min(b - a, w * 2.4) - Math.abs(y - mid) * 0.6 - Math.abs(f - 0.5) * 20;
             if (score <= top || !free(x - w / 2 - 3, y - t / 2 - 2, w + 6, t + 4) || !fits(x, y - t / 2 + 2, w * 0.85) || !fits(x, y + t / 2 - 2, w * 0.85)) continue;
-            top = score; done = { kind: "land", tribe: l.tribe, lines, size, x, y, w, t };
+            top = score; done = { kind: "land", tribe: l.tribe, key: l.key, lines, size, x, y, w, t };
           }
         }
         if (done) break;
@@ -539,6 +575,21 @@ const weigh = l => l.weight ??= l.rings.reduce((s, r) => s + r.length, 20);
 const ARAL = pathOf([[[58.2, 44.3], [58.3, 45.5], [58.9, 46.1], [59.7, 46.4], [60.6, 46.8], [61.7, 46.7], [61.3, 45.9], [61.1, 45], [61.2, 44.3], [60.3, 43.6], [59.3, 43.4], [58.5, 43.6]].map(([a, b]) => [a, -merc(b)])]);
 // Серый, голубой и бирюзовый в бледном виде сливались с морем: для них свои оттенки
 const pales = new Map([["#AEB9C6", "#C6BFBC"], ["#8DB4E2", "#A6C5EC"], ["#7CC6C8", "#98D3D1"]]), pale = h => { if (!pales.has(h)) pales.set(h, '#' + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * 0.62 + 255 * 0.38).toString(16).padStart(2, '0')).join('')); return pales.get(h); };
+// Точных границ у народов не было, поэтому соседние цвета переходят один в другой: лист уменьшается вдвое несколько раз и растягивается обратно
+const small = Array.from({ length: 6 }, () => document.createElement("canvas"));
+const soften = (g, times) => {
+  let from = g.canvas; const { width: w, height: h } = from;
+  for (let i = 0; i < times; i++) { const cv = small[i], q = cv.getContext("2d"), a = Math.ceil(w / 2 ** (i + 1)), b = Math.ceil(h / 2 ** (i + 1)); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; } else q.clearRect(0, 0, a, b); q.drawImage(from, 0, 0, i ? from.width / 2 : w / 2, i ? from.height / 2 : h / 2); from = cv; }
+  for (let i = times - 2; i >= 0; i--) { const cv = small[i], q = cv.getContext("2d"); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(from, 0, 0, from.width * 2, from.height * 2); from = cv; }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(from, 0, 0, from.width * 2, from.height * 2); g.restore();
+};
+// Штриховка культур привязана к карте и едет вместе с ней
+const hatch = document.createElement("canvas");
+const stripes = (g, dpr, k) => {
+  const T = Math.round(8 * dpr), cv = document.createElement("canvas"), q = cv.getContext("2d"); cv.width = cv.height = T; q.strokeStyle = "#FFFFFFB8"; q.lineWidth = 1.5 * dpr;
+  q.beginPath(); for (const d of [-T, 0, T]) { q.moveTo(d - T, -T); q.lineTo(d + 2 * T, 2 * T); } q.stroke();
+  const p = g.createPattern(cv, "repeat"); p.setTransform(new DOMMatrix([1 / (dpr * k), 0, 0, 1 / (dpr * k), 0, 0])); return p;
+};
 const scene = function* () {
   const dpr = devicePixelRatio || 1, { k } = view, plain = () => c.setTransform(dpr, 0, 0, dpr, 0, 0);
   plain(); c.fillStyle = SEA; c.fillRect(0, 0, W, H);
@@ -554,17 +605,26 @@ const scene = function* () {
   if (aral) { c.fillStyle = SEA; c.strokeStyle = WHITE; c.lineWidth = 2.4 / k; c.stroke(ARAL); c.fill(ARAL); }
   if (wild) {
     // Берег с обводкой: она закрывает щели между контурами соседних стран
-    const m = sheet(shoreMask), g = sheet(layer); m.lineWidth = 1.2 / k; g.strokeStyle = WHITE; g.lineWidth = (k < 9 ? 1.3 : 1.9) / k;
+    const m = sheet(shoreMask), g = sheet(layer), some = tribes.some(l => isCulture(l.key) || cut?.shares.get(l)?.some(o => isCulture(o.who))), n = some ? sheet(hatch) : null, lines = some ? stripes(n, dpr, k) : null; m.lineWidth = 1.2 / k;
     for (const l of coast) if (seen(l)) { m.fill(l.path); m.stroke(l.path); yield weigh(l) * 1.5; }
     if (aral) { m.globalCompositeOperation = "destination-out"; m.fill(ARAL); m.stroke(ARAL); }
-    for (const l of tribes) { if (l.empty) continue; each(g, l, (who, colour) => { g.fillStyle = pale(colour); g.fill(l.path); if (who !== l.key) return; if (cut?.shut.has(who)) g.clip(cut.shut.get(who), "evenodd"); g.stroke(l.edge ?? l.path); }); yield weigh(l) * 1.5 + 400 * (cut?.shares.get(l)?.length ?? 1); }
+    for (const l of tribes) {
+      if (l.empty) continue;
+      each(g, l, (who, colour) => { g.fillStyle = pale(colour); g.fill(l.path); });
+      // Кто лежит выше, тот стирает штриховку нижнего
+      if (n) each(n, l, who => { n.globalCompositeOperation = "destination-out"; n.fillStyle = INK; n.fill(l.path); if (!isCulture(who)) return; n.globalCompositeOperation = "source-over"; n.fillStyle = lines; n.fill(l.path); });
+      yield weigh(l) * (n ? 2 : 1) + 400 * (cut?.shares.get(l)?.length ?? 1);
+    }
+    soften(g, (k < 5 ? 2 : k < 12 ? 3 : 4) + Math.round(Math.log2(dpr))); yield 2000;
+    if (n) stamp(g, hatch);
     stamp(g, shoreMask, "destination-in"); stamp(c, layer); yield 3000;
   }
   for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); yield weigh(l) * 0.5; }
   const tone = Object.fromEntries((state.base ?? []).map(l => [l.key, l.colour]));
   for (const h of heldNow()) {
-    const own = tone[h.owner] ?? "#F1F1EF"; c.fillStyle = own; c.fill(h.path); c.save(); c.clip(h.path); plain();
-    c.strokeStyle = !tone[h.by] || tone[h.by] === own ? "#5C5C5C" : tone[h.by]; c.lineWidth = 3; c.beginPath();
+    const land = (state.base ?? []).find(l => l.key === h.owner), own = tone[h.owner] ?? "#F1F1EF";
+    c.save(); if (h.name && land) c.clip(land.path); c.fillStyle = own; c.fill(h.path); c.clip(h.path); plain();
+    c.strokeStyle = !tone[h.by] || tone[h.by] === own ? h.name ? "#4A4A4A55" : "#5C5C5C" : tone[h.by]; c.lineWidth = 3; c.beginPath();
     const shift = toScreen(0, 0), from = ((shift[0] + shift[1]) % 7 + 7) % 7 - 7;
     for (let x = from; x < W + H; x += 7) { c.moveTo(x, 0); c.lineTo(x - H, H); }
     c.stroke(); c.restore(); yield 1500;
@@ -637,7 +697,7 @@ const paint = () => {
   c.textBaseline = "middle";
   for (const o of state.labels) {
     const [x, y] = toScreen(...o.at); c.textAlign = "center";
-    if (o.kind === "land") { c.font = sans(o.size, o.tribe ? 500 : 600); c.fillStyle = o.tribe ? "#444444" : INK; o.lines.forEach((t, i) => c.fillText(t, x, y - o.t / 2 + o.size * 1.15 * (i + 0.5))); }
+    if (o.kind === "land") { c.font = letters(o, o.size); c.fillStyle = o.tribe ? "#444444" : INK; o.lines.forEach((t, i) => c.fillText(t, x, y - o.t / 2 + o.size * 1.15 * (i + 0.5))); }
     else if (o.kind === "sea") { c.font = sans(13, 500); c.fillStyle = "#1D3A4B"; o.lines.forEach((t, i) => c.fillText(t, x, y + (i - (o.lines.length - 1) / 2) * 15)); }
     else if (o.kind === "city") {
       c.fillStyle = WHITE; c.beginPath(); c.arc(x, y, 3.4, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill();
@@ -701,9 +761,11 @@ const point = (x, y) => {
   const held = hit && heldNow().find(h => inside(h.rings, a, b));
   if ((hit?.key ?? null) !== state.hover) { state.hover = hit?.key ?? null; draw(); }
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
-  const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.owner : hit.tribe ? hit.key : called(hit.key);
+  const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
-  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : hit.spot ? "Племя, народ или культура. Место известно, граница условная" : "Племя, народ или культура. Граница примерная";
+  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (isCulture(hit.key) ? "Археологическая культура: название дали учёные. " : "Народ или племя. ") + (hit.spot ? "Место известно, граница условная" : "Граница примерная");
+  const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];
+  if (status) more.textContent += (more.textContent ? ". " : "") + status;
   if (held) more.textContent = held.note ?? "Эта часть под контролем: " + held.by;
   tip.style.transform = `translate(${Math.max(6, x + 16 + tip.offsetWidth > W ? x - 12 - tip.offsetWidth : x + 16)}px, ${Math.max(6, y + 16 + tip.offsetHeight > H ? y - 12 - tip.offsetHeight : y + 16)}px)`;
 };
