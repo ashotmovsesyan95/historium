@@ -5,31 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Карта времени</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=1798475701">
+<link rel="stylesheet" href="style.css?v=1798477378">
 </head>
 <body>
-<aside>
-  <h1 id="year" aria-live="polite"></h1>
-  <p id="title"></p>
-  <p id="text"></p>
-  <form id="goto">
-    <label for="want">Перейти к году</label>
-    <div>
-      <input id="want" type="number" min="1" max="3400" step="1" required placeholder="1453">
-      <select id="era" aria-label="Эра"><option value="1">н. э.</option><option value="-1">до н. э.</option></select>
-      <button>Показать</button>
-    </div>
-  </form>
-  <h2 id="eventsHead">События</h2>
-  <ol id="events"></ol>
-</aside>
 <main>
-  <nav id="regions" aria-label="Регион"></nav>
   <div id="stage">
     <canvas id="map" role="img" aria-label="Историческая карта"></canvas>
-    <div id="zoom"><button data-z="1.6" aria-label="Приблизить">+</button><button data-z="0.625" aria-label="Отдалить">−</button></div>
+    <div id="kinds" role="group" aria-label="Вид карты"><button aria-pressed="true">Государства</button><button aria-pressed="false" disabled>Народы и языки <small>скоро</small></button></div>
+    <div id="card">
+      <h1 id="year" aria-live="polite"></h1>
+      <p id="title"></p>
+      <p id="text"></p>
+      <p id="snap" hidden></p>
+    </div>
+    <div id="zoom"><button data-z="1.6" aria-label="Приблизить">+</button><button data-z="0.625" aria-label="Отдалить">−</button><button id="home" aria-label="Весь мир" title="Весь мир"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button></div>
+    <div id="legend">
+      <p id="held" hidden><i></i>Под контролем другой страны</p>
+      <p id="wild" hidden><i></i>Племена, границы примерные</p>
+    </div>
     <div id="status" role="status" hidden><span></span><button hidden>Повторить</button></div>
     <div id="tip" hidden></div>
+    <section class="panel" id="eventsPanel" hidden><h2 id="eventsHead">События</h2><ol id="events"></ol></section>
+    <section class="panel" id="sourcePanel" hidden><h2>Источники</h2><p id="source">Границы: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, Aligned Cliopatria 1.2, Bennett et al. 2025 / UC Merced GIS Center. Новейшие границы: Natural Earth, DeepState (27.12.2026). Племена: <a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a>, A. Ourednik, GPL-3.0. Пробелы в ней заполнены вручную по данным Википедии: там верно место, а границы условные.</p></section>
   </div>
   <section id="time">
     <div id="scale">
@@ -37,16 +34,21 @@
       <input id="slider" type="range" step="1" aria-label="Год на ленте времени">
       <div id="marks" aria-hidden="true"></div>
     </div>
-    <div id="steps"></div>
-    <p id="held" hidden><i></i>Штриховка: земля под контролем другой страны. Цвет штрихов показывает, чьим.</p>
-    <p id="wild" hidden><i></i>Бледный цвет: земли племён, границы примерные.</p>
-    <p id="source"><span id="snap"></span> Границы: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, Aligned Cliopatria 1.2, Bennett et al. 2025 / UC Merced GIS Center. Новейшие границы: Natural Earth, DeepState (27.12.2026). Племена: <a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a>, A. Ourednik, GPL-3.0. Пробелы в ней заполнены вручную по данным Википедии: там верно место, а границы условные.</p>
+    <div id="bar">
+      <button data-panel="eventsPanel" aria-expanded="false">События</button>
+      <div id="steps"></div>
+      <button data-panel="sourcePanel" aria-expanded="false">Источники</button>
+    </div>
+    <form id="goto" novalidate>
+      <input id="want" type="number" inputmode="numeric" min="1" max="3400" step="1" aria-label="Перейти к году">
+      <select id="era" aria-label="Эра"><option value="1">н. э.</option><option value="-1">до н. э.</option></select>
+    </form>
   </section>
 </main>
-<script src="data.js?v=1798475701"></script>
-<script src="rulers.js?v=1798475701"></script>
-<script src="recent.js?v=1798475701"></script>
-<script src="tribes.js?v=1798475701"></script>
-<script src="app.js?v=1798475701"></script>
+<script src="data.js?v=1798477378"></script>
+<script src="rulers.js?v=1798477378"></script>
+<script src="recent.js?v=1798477378"></script>
+<script src="tribes.js?v=1798477378"></script>
+<script src="app.js?v=1798477378"></script>
 </body>
 </html>
