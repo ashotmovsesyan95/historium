@@ -1013,4 +1013,17 @@ Dutch Guiana=Голландская Гвиана
 Kakheti=Кахетия
 Abkhazia=Абхазия
 Kingdom of Abkhazia=Абхазское царство
+Duchy of Lucca=Лукка
+Republic of Lucca=Лукка
+Principality of Lucca and Piombino=Лукка
+Principality of Wallachia=Валахия
+Principality of Moldavia=Молдавия
+Saar Protectorate=Саар
+Territory of the Saar Basin=Саар
+San Marino=Сан-Марино
+Free City of Frankfurt=Франкфурт
+Principality of Erfurt=Эрфурт
+Kingdom of Norway=Норвегия
+Free State of Fiume=Фиуме
+Montenegro=Черногория
 `.trim().split("\n").map(s => s.split("=")));
