@@ -32,7 +32,7 @@ h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font
 #legend p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 10px; border-radius: 8px; background: #fff; font-size: 13px; }
 #legend i { width: 28px; height: 14px; border-radius: 4px; }
 #held i { background: repeating-linear-gradient(135deg, #8db4e2 0 3px, #ebc26b 3px 7px); }
-#wild i { background: linear-gradient(90deg, #bdd9d6 50%, #ecd6b0 50%); }
+#wild i { background: linear-gradient(90deg, #98d3d1 50%, #f3d9a3 50%); }
 #status { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; }
 #status button { padding: 3px 10px; color: var(--ink); background: #fff; }
 #tip { position: absolute; left: 0; top: 0; max-width: 260px; padding: 7px 11px; border-radius: 10px; background: #fff; pointer-events: none; font-size: 14px; line-height: 1.35; box-shadow: 0 2px 10px #0003; }
