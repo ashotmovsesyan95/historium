@@ -3,6 +3,7 @@
 const { SNAPS, REGIONS, ORDER, RU, EVENTS, CITIES, FIRST } = GEO;
 // Словарь виджета важнее: одна и та же земля должна зваться одинаково
 const nameOf = src => RU[src] ?? RULERS[src] ?? (/^Constantine the Great\s/.test(src) ? RULERS["Constantine the Great"] : undefined);
+SNAPS.push(RECENT.NOW); // карта 2024 года с правками из recent.js
 const $ = id => document.getElementById(id);
 const INK = "#111111", LAND = "#ECECE8", SEA = "#D3E0E8", WHITE = "#FFFFFF";
 const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", "#CBAF92", "#C5CB7C", "#AEB9C6"];
@@ -32,7 +33,7 @@ let W = 0, H = 0;
 const project = rings => rings.map(r => r.map(([a, b]) => [a, -merc(b)]));
 const pathOf = rings => { const p = new Path2D(); for (const r of rings) { r.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); } return p; };
 const inside = (rings, a, b) => rings.filter(r => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > b) !== (r[j][1] > b) && a < (r[j][0] - r[i][0]) * (b - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) on = !on; return on; }).length % 2 === 1;
-const HELD = RECENT.HELD.map(([from, to, owner, by, shape]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, rings, path: pathOf(rings) }; });
+const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, rings, path: pathOf(rings) }; });
 const heldNow = () => HELD.filter(h => h.from <= state.year && state.year <= h.to);
 const cache = new Map(), flying = new Map(), hues = new Map(), huesOf = new Map();
 // Цвет: прежний, если он не совпал с соседом, затем свой из виджета, затем самый редкий. Соседи — те, чьи границы проходят через одну клетку
@@ -58,6 +59,7 @@ const build = (json, snap, whole) => {
   for (const f of json.features) {
     // Грубые куски Грузии и Молдовы: сами страны берутся из OWNED целиком, занятая земля из HELD
     if (f.attributes?.Name === "Russian-occupied territories") continue;
+    if (snap >= RECENT.NOW && f.attributes?.Name === "Mujahideen") continue;
     const src = String(f.attributes?.Name ?? "?"), ru = nameOf(src), key = ru ?? src;
     let land = by.get(key);
     if (!land) by.set(key, land = { key, known: ru !== undefined, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
@@ -72,7 +74,7 @@ const build = (json, snap, whole) => {
       land.rings.push(pts);
     }
   }
-  if (snap > 1991) for (const [key, o] of Object.entries(RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+  if (snap > 1991) for (const [key, o] of Object.entries(snap >= RECENT.NOW ? { ...RECENT.OWNED, ...RECENT.LATE } : RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   const lands = [...by.values()].filter(l => l.rings.length).sort((a, b) => b.area - a.area);
   paintLands(lands, snap, whole);
   for (const l of lands) {
@@ -97,8 +99,8 @@ const fetchLands = (snap, fine = false) => {
   if (flying.has(id)) return flying.get(id);
   const kind = fine ? "d" : "b";
   const job = readMap(kind + (PACKS[kind].findLast(y => y <= snap) ?? PACKS[kind][0])).then(({ transform, shapes, years }) => {
-    if (!years[snap]) throw new Error("нет карты на " + snap);
-    const features = years[snap].map(([Name, AreaSqKM, i]) => ({ attributes: { Name, AreaSqKM }, geometry: { rings: shapes[i] } }));
+    const list = years[snap === RECENT.NOW ? 2024 : snap]; if (!list) throw new Error("нет карты на " + snap);
+    const features = list.map(([Name, AreaSqKM, i]) => ({ attributes: { Name, AreaSqKM }, geometry: { rings: shapes[i] } }));
     return seal(build({ transform, features }, snap, !fine), id);
   }).then(lands => {
     cache.set(id, lands); while (cache.size > 60) cache.delete(cache.keys().next().value);
@@ -333,7 +335,7 @@ const wanted = () => eventNow()?.[7] ?? snapOf(state.year);
 
 let turn = 0, loadTimer = 0;
 // Год границ виден, только когда он не совпадает с годом на экране
-const tellSnap = () => { const s = state.shown; $("snap").hidden = s === null || s === undefined || s === state.year; $("snap").textContent = $("snap").hidden ? "" : "Границы на " + (s < 0 ? -s + " до н. э." : s + " г."); };
+const tellSnap = () => { const s = state.shown; $("snap").hidden = s === null || s === undefined || s === state.year || s === RECENT.NOW; $("snap").textContent = $("snap").hidden ? "" : "Границы на " + (s < 0 ? -s + " до н. э." : s + " г."); };
 const showBase = (snap, lands) => { state.base = lands; state.shown = snap; state.hover = null; $("tip").hidden = true; status(null); tellSnap(); settle(); };
 const load = async () => {
   const mine = ++turn, snap = wanted(); clearTimeout(loadTimer); showTribes(); $("wild").hidden = !state.tribes.length;
@@ -583,7 +585,7 @@ const point = (x, y) => {
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.owner : hit.key;
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
   if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : hit.spot ? "Племя, народ или культура. Место известно, граница условная" : "Племя, народ или культура. Граница примерная";
-  if (held) more.textContent = "Эта часть под контролем: " + held.by;
+  if (held) more.textContent = held.note ?? "Эта часть под контролем: " + held.by;
   tip.style.transform = `translate(${Math.max(6, x + 16 + tip.offsetWidth > W ? x - 12 - tip.offsetWidth : x + 16)}px, ${Math.max(6, y + 16 + tip.offsetHeight > H ? y - 12 - tip.offsetHeight : y + 16)}px)`;
 };
 
