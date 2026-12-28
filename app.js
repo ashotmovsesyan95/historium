@@ -35,6 +35,7 @@ const pathOf = rings => { const p = new Path2D(); for (const r of rings) { r.for
 const inside = (rings, a, b) => rings.filter(r => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > b) !== (r[j][1] > b) && a < (r[j][0] - r[i][0]) * (b - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) on = !on; return on; }).length % 2 === 1;
 const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note, name]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, name, rings, path: pathOf(rings) }; });
 // Как земля звалась в этом году
+const claims = () => RECENT.CLAIM.filter(q => q[0] <= state.year && state.year <= q[1]);
 const called = key => RECENT.CALLED.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3] ?? key;
 const heldNow = () => HELD.filter(h => h.from <= state.year && state.year <= h.to);
 const cache = new Map(), flying = new Map(), hues = new Map(), huesOf = new Map();
@@ -87,7 +88,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798587001, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798673401, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -620,6 +621,12 @@ const scene = function* () {
     if (n) stamp(g, hatch);
     stamp(g, shoreMask, "destination-in"); stamp(c, layer); yield 3000;
   }
+  for (const [, , who, box] of claims()) { // земля племён, которую страна уже считала своей
+    const land = coast.find(l => l.key === who), colour = (state.base ?? []).find(l => l.key === who)?.colour; if (!wild || !land || !colour) continue;
+    c.save(); c.beginPath(); c.rect(box[0], -merc(box[3]), box[2] - box[0], merc(box[3]) - merc(box[1])); c.clip(); c.clip(land.path); plain(); c.strokeStyle = colour; c.lineWidth = 2.6; c.beginPath();
+    const shift = toScreen(0, 0), from = ((shift[0] + shift[1]) % 8 + 8) % 8 - 8; for (let x = from; x < W + H; x += 8) { c.moveTo(x, 0); c.lineTo(x - H, H); }
+    c.stroke(); c.restore(); yield 1500;
+  }
   for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); yield weigh(l) * 0.5; }
   const tone = Object.fromEntries((state.base ?? []).map(l => [l.key, l.colour]));
   for (const h of heldNow()) {
@@ -765,6 +772,8 @@ const point = (x, y) => {
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
   if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (isCulture(hit.key) ? "Археологическая культура: название дали учёные. " : "Народ или племя. ") + (hit.spot ? "Место известно, граница условная" : "Граница примерная");
+  const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
+  if (claim) more.textContent += ". " + claim[4];
   const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];
   if (status) more.textContent += (more.textContent ? ". " : "") + status;
   if (held) more.textContent = held.note ?? "Эта часть под контролем: " + held.by;

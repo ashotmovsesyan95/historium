@@ -1010,4 +1010,7 @@ Cumans=Половцы
 Netherlands New Guinea=Нидерландская Новая Гвинея
 Dutch Brazil=Голландская Бразилия
 Dutch Guiana=Голландская Гвиана
+Kakheti=Кахетия
+Abkhazia=Абхазия
+Kingdom of Abkhazia=Абхазское царство
 `.trim().split("\n").map(s => s.split("=")));
