@@ -59,8 +59,8 @@ const build = (json, snap, whole) => {
   for (const f of json.features) {
     // Грубые куски Грузии и Молдовы: сами страны берутся из OWNED целиком, занятая земля из HELD
     if (f.attributes?.Name === "Russian-occupied territories") continue;
-    if (snap >= RECENT.NOW && f.attributes?.Name === "Mujahideen") continue;
-    const src = String(f.attributes?.Name ?? "?"), ru = nameOf(src), key = ru ?? src;
+    if (snap >= RECENT.SYRIA && f.attributes?.Name === "Mujahideen") continue;
+    const src = RECENT.RENAME[snap]?.find(([name, area]) => name === f.attributes?.Name && area === f.attributes?.AreaSqKM)?.[2] ?? String(f.attributes?.Name ?? "?"), ru = nameOf(src), key = ru ?? src;
     let land = by.get(key);
     if (!land) by.set(key, land = { key, known: ru !== undefined, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
     land.area += Number(f.attributes?.AreaSqKM) || 0;
@@ -74,7 +74,7 @@ const build = (json, snap, whole) => {
       land.rings.push(pts);
     }
   }
-  if (snap > 1991) for (const [key, o] of Object.entries(snap >= RECENT.NOW ? { ...RECENT.OWNED, ...RECENT.LATE } : RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+  if (snap > 1991) for (const [key, o] of Object.entries(snap >= RECENT.SYRIA ? { ...RECENT.OWNED, ...RECENT.LATE } : RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   const lands = [...by.values()].filter(l => l.rings.length).sort((a, b) => b.area - a.area);
   paintLands(lands, snap, whole);
   for (const l of lands) {
