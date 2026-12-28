@@ -1,6 +1,6 @@
 // «Карта времени» для ПК. Данные и цвета те же, что в виджете; карту можно двигать и приближать.
 (() => {
-const { HOST, SNAPS, REGIONS, ORDER, RU, EVENTS, CITIES, FIRST } = GEO;
+const { SNAPS, REGIONS, ORDER, RU, EVENTS, CITIES, FIRST } = GEO;
 // Словарь виджета важнее: одна и та же земля должна зваться одинаково
 const nameOf = src => RU[src] ?? RULERS[src] ?? (/^Constantine the Great\s/.test(src) ? RULERS["Constantine the Great"] : undefined);
 const $ = id => document.getElementById(id);
@@ -12,7 +12,7 @@ const VIEWS = { w: [640, 648, 1224, 666], k: [612, 652, 640, 472], v: [678, 579,
 const SEAS = [["Тихий океан", -148, 33, 0], ["Тихий океан", 172, -12, 0], ["Атлантический океан", -38, 28, 0], ["Атлантический океан", -17, -30, 0], ["Индийский океан", 78, -22, 0], ["Чёрное море", 34.5, 43.2, 14], ["Каспийское море", 50.6, 41.6, 14], ["Средиземное море", 18, 34.8, 9], ["Красное море", 37.8, 21, 12], ["Аравийское море", 63, 16, 8], ["Бенгальский залив", 89, 14, 8], ["Балтийское море", 19.3, 57, 14], ["Северное море", 3, 56.5, 14], ["Карибское море", -75, 14.8, 8], ["Тасманово море", 161, -39, 6]];
 const STEPS = [-1000, -100, -10, -1, 1, 10, 100, 1000];
 const LAST = new Date().getFullYear(), RAD = Math.PI / 180;
-const FULL = "-180,-60,180,84", K_MAX = 160;
+const K_MAX = 160;
 
 // Проекция: x — долгота, y — вниз по Меркатору, в градусах
 const merc = lat => Math.log(Math.tan(Math.PI / 4 + Math.max(-84, Math.min(84, lat)) * RAD / 2)) / RAD;
@@ -82,15 +82,26 @@ const build = (json, snap, whole) => {
   }
   return lands;
 };
-const fetchLands = (snap, box = FULL, fine = 0.1) => {
-  const id = [snap, box, fine].join("|");
+// Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
+// В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
+const STAMP = 1798475701, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const packs = new Map();
+const readMap = name => {
+  if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
+  const job = fetch(`maps/${name}.json?v=${STAMP}`, { signal: AbortSignal.timeout(60000) }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  packs.set(name, job); while (packs.size > 12) packs.delete(packs.keys().next().value);
+  job.catch(() => packs.delete(name)); return job;
+};
+const fetchLands = (snap, fine = false) => {
+  const id = snap + (fine ? "|d" : "|b");
   if (cache.has(id)) { const v = cache.get(id); cache.delete(id); cache.set(id, v); return Promise.resolve(v); }
   if (flying.has(id)) return flying.get(id);
-  const [xmin, ymin, xmax, ymax] = box.split(",").map(Number);
-  // С 1820 по 1846 год в источнике нет главного контура России: он берётся из карты 1815 или 1848 года
-  const q = new URLSearchParams({ where: `Year=${snap}` + (snap > 1815 && snap < 1848 ? ` OR Year=${snap < 1828 ? 1815 : 1848} AND Name='Russian Empire' AND AreaSqKM>1000000` : ""), geometry: box, geometryType: "esriGeometryEnvelope", inSR: 4326, outSR: 4326, outFields: "Name,AreaSqKM", maxAllowableOffset: fine,
-    quantizationParameters: JSON.stringify({ mode: "view", originPosition: "upperLeft", tolerance: fine, extent: { xmin, ymin, xmax, ymax, spatialReference: { wkid: 4326 } } }), orderByFields: "AreaSqKM DESC", resultRecordCount: 1000, f: "json" });
-  const job = fetch(HOST + "?" + q, { signal: AbortSignal.timeout(30000) }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(json => seal(build(json, snap, box === FULL), id)).then(lands => {
+  const kind = fine ? "d" : "b";
+  const job = readMap(kind + (PACKS[kind].findLast(y => y <= snap) ?? PACKS[kind][0])).then(({ transform, shapes, years }) => {
+    if (!years[snap]) throw new Error("нет карты на " + snap);
+    const features = years[snap].map(([Name, AreaSqKM, i]) => ({ attributes: { Name, AreaSqKM }, geometry: { rings: shapes[i] } }));
+    return seal(build({ transform, features }, snap, !fine), id);
+  }).then(lands => {
     cache.set(id, lands); while (cache.size > 60) cache.delete(cache.keys().next().value);
     return lands;
   }).finally(() => flying.delete(id));
@@ -102,7 +113,7 @@ const wilds = new Map();
 // Контуры одного племени с двух карт складываются, как их закрашивает холст
 const inUnion = (rings, a, b) => { let n = 0; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > b) !== (r[j][1] > b) && a < (r[j][0] - r[i][0]) * (b - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) n += r[i][1] > b ? 1 : -1; return n !== 0; };
 const fetchTribes = base => {
-  if (!wilds.has(base)) wilds.set(base, Promise.all(base.split(",").map(y => fetch(TRIBES.URL + (y < 0 ? "bc" + -y : y) + ".geojson", { signal: AbortSignal.timeout(30000) }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }))).then(maps => {
+  if (!wilds.has(base)) wilds.set(base, Promise.all(base.split(",").map(y => readMap("t" + y))).then(maps => {
     const by = new Map(), done = new Set();
     for (const f of maps.flatMap(m => m.features)) {
       const key = TRIBES.NAMES[f.properties?.NAME], g = f.geometry; if (!key || !g) continue;
@@ -325,32 +336,27 @@ const showBase = (snap, lands) => { state.base = lands; state.shown = snap; stat
 const load = async () => {
   const mine = ++turn, snap = wanted(); clearTimeout(loadTimer); showTribes(); $("wild").hidden = !state.tribes.length;
   if (state.shown === snap) return status(null);
-  const ready = cache.get([snap, FULL, 0.1].join("|"));
+  const ready = cache.get(snap + "|b");
   if (ready) { showBase(snap, ready); return ahead(); }
   loadTimer = setTimeout(async () => {
     status("Загружаю границы…");
     try { const lands = await fetchLands(snap); if (mine === turn) { showBase(snap, lands); ahead(); } }
-    catch (e) { console.error(e); if (mine === turn) status("Границы не загрузились: нет связи с источником", true); }
+    catch (e) { console.error(e); if (mine === turn) status("Границы не загрузились: проверьте интернет", true); }
   }, 150);
 };
 // Карта для следующего нажатия той же кнопки
 const ahead = () => { const next = clampYear(fromLine(toLine(state.year) + state.step)); fetchLands(snapOf(next)).catch(() => {}); };
 const loadCoast = () => fetchLands(2024).then(l => { state.coast = l; state.wildYear = undefined; showTribes(); labels(); draw(); }).catch(() => {});
 
-// Подробные границы для того, что сейчас на экране
-const covers = f => { if (!f) return false; const [a, b] = [toMap(0, 0), toMap(W, H)]; return a[0] >= f.x0 && b[0] <= f.x1 && a[1] >= f.y0 && b[1] <= f.y1; };
+// Подробные границы: файл один на весь мир, нужен только при увеличении
 const detail = async () => {
   if (view.k < 9 || state.shown === null) return;
-  const fine = view.k < 28 ? 0.03 : view.k < 80 ? 0.012 : 0.005, snap = state.shown;
-  if (state.fine?.snap === snap && state.fine.fine === fine && covers(state.fine)) return;
-  const [x0, y0] = toMap(-W * 0.35, -H * 0.35), [x1, y1] = toMap(W * 1.35, H * 1.35), g = 1, r = n => Math.round(n * 10) / 10;
-  const lon0 = Math.max(-180, Math.floor(x0 / g) * g), lon1 = Math.min(180, Math.ceil(x1 / g) * g), top = Math.min(84, unmerc(-y0) + 0.1), low = Math.max(-60, unmerc(-y1) - 0.1);
-  if (lon1 <= lon0 || top <= low) return;
-  const box = [lon0, r(low), lon1, r(top)].join(","), span = { fine, x0: lon0 === -180 ? -1e9 : lon0, x1: lon1 === 180 ? 180 : lon1, y0: top === 84 ? -1e9 : -merc(r(top)), y1: low === -60 ? 1e9 : -merc(r(low)) };
-  fetchLands(2024, box, fine).then(lands => { state.coastFine = { ...span, lands }; draw(); }).catch(() => {});
-  try { const lands = await fetchLands(snap, box, fine); if (state.shown === snap) { state.fine = { ...span, snap, lands }; labels(); draw(); } } catch (e) { console.warn("Подробные границы не загрузились", e); }
+  const snap = state.shown;
+  if (!state.coastFine) fetchLands(2024, true).then(lands => { if (!state.coastFine) { state.coastFine = { lands }; draw(); } }).catch(() => {});
+  if (state.fine?.snap === snap) return;
+  try { const lands = await fetchLands(snap, true); if (state.shown === snap && state.fine?.snap !== snap) { state.fine = { snap, lands }; labels(); draw(); } } catch (e) { console.warn("Подробные границы не загрузились", e); }
 };
-const landsNow = () => state.fine?.snap === state.shown && view.k >= 9 && covers(state.fine) ? state.fine.lands : state.base ?? [];
+const landsNow = () => state.fine?.snap === state.shown && view.k >= 9 ? state.fine.lands : state.base ?? [];
 
 // ---------- Рисунок ----------
 const toScreen = (x, y) => [W / 2 + (x - view.x) * view.k, H / 2 + (y - view.y) * view.k];
@@ -476,7 +482,7 @@ const paint = () => {
   plain(); c.fillStyle = SEA; c.fillRect(0, 0, W, H);
   c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - view.x * k), dpr * (H / 2 - view.y * k));
   c.lineJoin = "round";
-  const coast = view.k >= 9 && covers(state.coastFine) ? state.coastFine.lands : state.coast ?? [];
+  const coast = view.k >= 9 && state.coastFine ? state.coastFine.lands : state.coast ?? [];
   c.fillStyle = c.strokeStyle = LAND; c.lineWidth = 1 / k;
   for (const l of coast) if (seen(l)) { c.fill(l.path); c.stroke(l.path); }
   const lands = landsNow().filter(seen), tribes = state.tribes.filter(seen);
