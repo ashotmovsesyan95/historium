@@ -87,7 +87,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798494001, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798501001, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -222,6 +222,7 @@ const amend = (lands, year) => {
     for (const [, , , side, at, to] of split) { const i = side === "y" ? 1 : 0, line = i ? -merc(at) : at, more = side === "x"; if (to) for (const r of rings) { const p = half(r, i, line, more); if (p.length > 2) gone.push([to, p]); } rings = rings.map(r => half(r, i, line, !more)).filter(r => r.length > 2); }
     return rings.length === l.rings.length && !split.length ? l : { ...l, rings, path: pathOf(rings) };
   }).filter(l => l.rings.length);
+  for (const q of TRIBES.OVER) if (on(q)) gone.push([q[0], q[3].map(([x, y]) => [x, -merc(y)])]);
   for (const [key, r] of gone) {
     let i = out.findIndex(l => l.key === key && !l.own), l = i < 0 ? wildLand(key) : out[i]; const xs = r.map(p => p[0]), ys = r.map(p => p[1]), rings = [...l.rings, r];
     l = { ...l, rings, path: pathOf(rings), box: [Math.min(l.box[0], ...xs), Math.min(l.box[1], ...ys), Math.max(l.box[2], ...xs), Math.max(l.box[3], ...ys)] }; if (i < 0) out.push(l); else out[i] = l;
