@@ -8,7 +8,8 @@
 // Сувейда: контур области, друзские отряды держат большую её часть, точной линии нет. Полоса у Голан: буферная зона ООН.
 const RECENT = {
 NOW: 2025, SYRIA: 2014,
-RENAME: {2006: [["United States of America", 436069.2, "Republic of Iraq"]]},
+RENAME: {2006: [["United States of America", 436069.2, "Republic of Iraq"]], 1250: [["Marinid Sultanate", 387028.1, "Almohad Caliphate"]], 1272: [["Almohad Caliphate", 387085.6, "Marinid Sultanate"]], 1279: [["Almohad Caliphate", 386468.6, "Marinid Sultanate"]], 1285: [["Almohad Caliphate", 386468.6, "Marinid Sultanate"]], 1294: [["Almohad Caliphate", 386575.6, "Marinid Sultanate"]], 1305: [["Almohad Caliphate", 386468.6, "Marinid Sultanate"]], 1314: [["Almohad Caliphate", 386468.6, "Marinid Sultanate"]], 1326: [["Almohad Caliphate", 386468.6, "Marinid Sultanate"]], 1333: [["Almohad Caliphate", 386468.6, "Marinid Sultanate"]]},
+// Марокко: в источнике Альмохады стоят до 1343 года, хотя их держава пала в 1269, а в 1250 году Марракеш был ещё их.
 // Имена с 1900 года правлены прямо в файлах maps (скрипт правка-имён.py): в источнике Аргентина и Албания записаны как Дания,
 // Польша 1945–1950 годов как СССР, Австралия и Канада как колонии. CALLED: страна сменила имя, а карта осталась той же.
 // KEEP: в эти годы ближайшая карта уже показывает будущее (Вена в составе Германии в 1937), поэтому берётся предыдущая.
