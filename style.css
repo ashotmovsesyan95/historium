@@ -18,7 +18,6 @@ main { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 #card #brand { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: 13px; font-weight: 600; }
 #title { font-weight: 600; }
-#text { color: #444; }
 #card #snap { margin-top: 2px; font-size: 12px; color: var(--mute); }
 #zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
 #zoom svg { display: block; margin: auto; pointer-events: none; }

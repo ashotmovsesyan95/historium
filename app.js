@@ -516,23 +516,7 @@ const naming = function* () {
   state.labels = out;
 };
 
-const sunAt = now => { const day = (now - Date.UTC(2000, 0, 1, 12)) / 86400000, g = (357.529 + 0.98560028 * day) * RAD, l = (280.459 + 0.98564736 * day + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, e = 23.439 * RAD; let lon = (Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)) / RAD - (18.697374558 + 24.06570982441908 * day) * 15) % 360; if (lon > 180) lon -= 360; if (lon < -180) lon += 360; let dec = Math.asin(Math.sin(e) * Math.sin(l)) / RAD; if (Math.abs(dec) < 0.6) dec = dec < 0 ? -0.6 : 0.6; return { lon, dec }; };
 const isToday = () => state.year === LAST;
-const night = () => {
-  const { lon, dec } = sunAt(Date.now()), A = Math.sin(dec * RAD), edge = dec > 0 ? H + 4 : -4;
-  c.fillStyle = "#14284B12";
-  for (const low of [-0.8, -6, -12, -18]) {
-    const left = toMap(0, 0)[0] - 2, right = toMap(W, 0)[0] + 2; c.beginPath(); c.moveTo(toScreen(left, 0)[0], edge);
-    for (let a = left; a <= right + 2; a += 2) {
-      const B = Math.cos(dec * RAD) * Math.cos((a - lon) * RAD), R = Math.hypot(A, B), tilt = Math.atan2(A, B) / RAD, wide = Math.acos(Math.max(-1, Math.min(1, Math.sin(low * RAD) / R))) / RAD;
-      const b = dec > 0 ? tilt - wide : tilt + wide, x = toScreen(a, 0)[0], p = Math.max(-89.8, Math.min(89.8, b)), y = toScreen(0, -Math.log(Math.tan(Math.PI / 4 + p * RAD / 2)) / RAD)[1];
-      c.lineTo(x, y);
-    }
-    c.lineTo(toScreen(right + 2, 0)[0], edge); c.closePath(); c.fill();
-  }
-  const [x, y] = geo(lon, dec);
-  c.fillStyle = WHITE; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.fillStyle = "#F2A900"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
-};
 
 // Цена контура в точках: по ней рисунок делится на порции
 const weigh = l => l.weight ??= l.rings.reduce((s, r) => s + r.length, 20);
@@ -652,7 +636,6 @@ const render = () => {
 };
 const paint = () => {
   trim(); render();
-  if (isToday() && view.k < homeOf("w").k * 2.5) night(); // вблизи тень только мешает
   c.textBaseline = "middle";
   for (const o of state.labels) {
     const [x, y] = toScreen(...o.at); c.textAlign = "center";
@@ -720,7 +703,7 @@ const point = (x, y) => {
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
-  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура: название дали учёные" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : "Народ или племя");
+  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : "Народ или племя");
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
   if (claim) more.textContent += ". " + claim[4];
   const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];
@@ -734,7 +717,6 @@ const share = y => (toLine(y) - toLine(FIRST)) / (LAST - toLine(FIRST)) * 100;
 const tell = () => {
   $("year").textContent = fmt(state.year);
   $("title").textContent = isToday() ? "Мир сейчас" : "";
-  $("text").textContent = isToday() ? "Тень: ночь. Точка: солнце в зените" : "";
   $("slider").value = toLine(state.year); $("slider").setAttribute("aria-valuetext", fmt(state.year));
   if (document.activeElement !== $("want")) $("want").value = Math.abs(state.year);
   $("era").value = state.year < 0 ? -1 : 1;
@@ -767,7 +749,6 @@ addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const by = { ArrowLeft: e.shiftKey ? -10 : -1, ArrowRight: e.shiftKey ? 10 : 1, PageUp: -100, PageDown: 100 }[e.key]; if (by) { e.preventDefault(); step(by); }
 });
-setInterval(() => { if (isToday()) draw(); }, 60000);
 
 const saved = /^#([a-z])(-?\d+)$/.exec(location.hash);
 if (saved && REGIONS[saved[1]] && +saved[2]) { state.region = saved[1]; state.year = clampYear(+saved[2]); }
