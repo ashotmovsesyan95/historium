@@ -452,7 +452,7 @@ const naming = function* () {
   trim(); tellWild();
   const out = [], area = $("stage").getBoundingClientRect();
   // Названия не прячутся под кнопками и карточкой года
-  const taken = [$("kinds"), $("card"), $("zoom"), ...$("legend").children].map(n => n.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - area.left - 4, b.top - area.top - 4, b.width + 8, b.height + 8]);
+  const taken = [$("card"), $("zoom"), ...$("legend").children].map(n => n.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - area.left - 4, b.top - area.top - 4, b.width + 8, b.height + 8]);
   const free = (x, y, w, h) => x > 6 && x + w < W - 6 && y > 4 && y + h < H - 4 && !taken.some(t => x < t[0] + t[2] && x + w > t[0] && y < t[1] + t[3] && y + h > t[1]);
   const put = o => { out.push({ ...o, at: toMap(o.x, o.y) }); };
   c.textBaseline = "middle";
