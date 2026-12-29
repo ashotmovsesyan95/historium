@@ -380,11 +380,10 @@ const wanted = () => snapOf(state.year);
 
 let turn = 0, loadTimer = 0;
 // Год границ виден, только когда он не совпадает с годом на экране
-const tellSnap = () => { const s = state.shown; $("snap").hidden = s === null || s === undefined || s === state.year || s === RECENT.NOW; $("snap").textContent = $("snap").hidden ? "" : "Границы на " + (s < 0 ? -s + " до н. э." : s + " г."); };
-const showBase = (snap, lands) => { state.base = lands; state.shown = snap; state.hover = null; $("tip").hidden = true; status(null); tellSnap(); settle(); };
+const showBase = (snap, lands) => { state.base = lands; state.shown = snap; state.hover = null; $("tip").hidden = true; status(null); settle(); };
 const load = async () => {
   const mine = ++turn, snap = wanted(); clearTimeout(loadTimer); showTribes();
-  if (state.shown === snap) { tellSnap(); return status(null); }
+  if (state.shown === snap) return status(null);
   const ready = cache.get(snap + "|b");
   if (ready) { showBase(snap, ready); return ahead(); }
   loadTimer = setTimeout(async () => {
