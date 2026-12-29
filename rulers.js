@@ -1032,4 +1032,9 @@ Massalia=Массалия
 Roman Kingdom=Римское царство
 Carausius=Рим: Караузий
 Duchy of Pomerelia=Восточное Поморье
+Date clan=Клан Датэ
+Maeda clan=Клан Маэда
+Tokugawa Allies=Союзники Токугавы
+Toyotomi Allies=Союзники Тоётоми
+Manchukuo=Маньчжоу-го
 `.trim().split("\n").map(s => s.split("=")));
