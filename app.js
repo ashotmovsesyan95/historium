@@ -122,7 +122,7 @@ const wilds = new Map(), wildLand = key => ({ key, known: true, tribe: true, are
 const isCulture = key => /ультур|бронзовый век/.test(key ?? "");
 // Родственные народы одного цвета, и границ между ними нет. Без известной родни цвет нейтральный
 const kin = new Map(Object.entries(TRIBES.KIN).flatMap(([name, [colour, list]]) => list.split(", ").map(who => [who, { name, colour }])));
-const tint = key => kin.get(key)?.colour ?? (isCulture(key) ? "#EDE8DE" : "#ECEAE4");
+const tint = key => kin.get(key)?.colour ?? (isCulture(key) ? "#EAE3D6" : "#ECEAE4");
 // Контуры одного племени с двух карт складываются, как их закрашивает холст
 // Стороны длинного контура разложены по полосам широты: проверяются только те, что пересекают нужную
 const bands = new WeakMap();
