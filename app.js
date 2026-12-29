@@ -91,7 +91,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798813201, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798820001, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -761,7 +761,7 @@ const point = (x, y) => {
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
-  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (isCulture(hit.key) ? "Археологическая культура: название дали учёные. " : TRIBES.SLAVS.includes(hit.key) ? "Славянское племя. " : "Народ или племя. ") + (hit.spot ? "Место известно, граница условная" : "Граница примерная");
+  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (isCulture(hit.key) ? "Археологическая культура: название дали учёные. " : TRIBES.SLAVS.includes(hit.key) ? "Славянское племя. " : TRIBES.BALTS.includes(hit.key) ? "Балтский народ или племя. " : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек. " : "Народ или племя. ") + (hit.spot ? "Место известно, граница условная" : "Граница примерная");
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
   if (claim) more.textContent += ". " + claim[4];
   const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];

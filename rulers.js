@@ -1037,4 +1037,5 @@ Maeda clan=Клан Маэда
 Tokugawa Allies=Союзники Токугавы
 Toyotomi Allies=Союзники Тоётоми
 Manchukuo=Маньчжоу-го
+Memel Territory=Мемельский край
 `.trim().split("\n").map(s => s.split("=")));
