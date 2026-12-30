@@ -104,7 +104,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820038, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1943,1946,1956,1961,1990,1996]};
+const STAMP = 1798820039, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -638,10 +638,11 @@ const scene = function* () {
   c.strokeStyle = WHITE; c.lineWidth = (k < 9 ? 0.8 : 1.3) / k;
   for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); c.stroke(l.edge ?? l.path); yield weigh(l) * 1.5; }
   const tone = Object.fromEntries([...(state.base ?? []), ...lands].map(l => [l.key, l.colour]));
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), strong = (c, own) => { const p = rgb(c), q = rgb(own); return Math.hypot(...p.map((v, i) => v - q[i])) < 50 ? `rgb(${p.map(v => Math.round(v * 0.8))})` : c; }; // близкие цвета: полосы темнее
   for (const h of heldNow()) {
     const land = (h.trim ? lands : state.base ?? []).find(l => l.key === h.owner), own = tone[h.owner] ?? "#F1F1EF"; if (!h.by || h.trim && !land) continue;
     c.save(); if ((h.name || h.trim) && land) c.clip(land.path); c.fillStyle = own; c.fill(h.path); c.clip(h.path); plain();
-    c.strokeStyle = !tone[h.by] || tone[h.by] === own ? h.name || h.trim ? "#4A4A4A55" : "#5C5C5C" : tone[h.by]; c.lineWidth = 3; c.beginPath();
+    c.strokeStyle = !tone[h.by] || tone[h.by] === own ? h.name || h.trim ? "#4A4A4A55" : "#5C5C5C" : strong(tone[h.by], own); c.lineWidth = 3; c.beginPath();
     const shift = toScreen(0, 0), from = ((shift[0] + shift[1]) % 7 + 7) % 7 - 7;
     for (let x = from; x < W + H; x += 7) { c.moveTo(x, 0); c.lineTo(x - H, H); }
     c.stroke(); c.restore(); yield 1500;
