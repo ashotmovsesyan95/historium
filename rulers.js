@@ -433,6 +433,7 @@ Philippines (USA)=Филиппины (США)
 New Caledonia=Новая Каледония
 Shang Dynasty=Государство Шан
 Minoan civilization=Минойская цивилизация
+Wilusa=Троя
 Mycenaean Greece=Микенская Греция
 Kingdom of Judah=Иудея
 Sabaeans=Сабейское царство
