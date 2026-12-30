@@ -22,7 +22,16 @@ const unmerc = y => (2 * Math.atan(Math.exp(y * RAD)) - Math.PI / 2) / RAD;
 const toLine = y => y < 0 ? y + 1 : y, fromLine = n => n <= 0 ? n - 1 : n;
 const clampYear = y => fromLine(Math.max(toLine(FIRST), Math.min(LAST, toLine(y))));
 const fmt = y => y < 0 ? -y + " до н. э." : y + " год";
-const snapOf = year => { if (RECENT.KEEP[year]) return RECENT.KEEP[year]; const next = SNAPS.find(y => y >= year); return next !== undefined && next - year <= 3 ? next : SNAPS.findLast(y => y <= year) ?? SNAPS[0]; };
+const mapOf = year => { if (RECENT.KEEP[year]) return RECENT.KEEP[year]; const next = SNAPS.find(y => y >= year); return next !== undefined && next - year <= 3 ? next : SNAPS.findLast(y => y <= year) ?? SNAPS[0]; };
+// Царства из REALMS меняются точно в свой год, даже если карты-источника на этот год нет. snapOf даёт год, с которого карта такая, mapOf — год карты-источника
+const EDGES = new Map(), sources = new Map(), yearBefore = y => y === 1 ? -1 : y - 1;
+for (const y of new Set(RECENT.REALMS.flatMap(q => [q[1], q[2] === -1 ? 1 : q[2] + 1]))) { const m = mapOf(y); if (y >= FIRST && y <= LAST && (m === y || !SNAPS.includes(y))) EDGES.set(m, [...EDGES.get(m) ?? [], y].sort((a, b) => a - b)); }
+const snapOf = year => {
+  const m = mapOf(year), list = EDGES.get(m); if (!list) return m;
+  let id = list.findLast(y => y <= year);
+  if (id === undefined) { id = year; while (id > FIRST && mapOf(yearBefore(id)) === m) id = yearBefore(id); if (SNAPS.includes(id) && id !== m) return m; }
+  if (id !== m) sources.set(id, m); return id;
+};
 
 const state = { region: "w", year: LAST, base: null, fine: null, shown: null, coast: null, coastFine: null, labels: [], hover: null, step: -10, tribes: [], wildBase: undefined, wildYear: undefined, wildWant: undefined };
 const view = { x: 11, y: 0, k: 3 };
@@ -46,6 +55,11 @@ const paintLands = (lands, snap, whole) => {
   const ready = huesOf.get(snap), cells = new Map(), near = new Map(lands.map(l => [l, new Set()])), used = HUES.map(() => 0), mine = new Map();
   if (!ready || whole) for (const l of lands) for (const r of l.rings) for (const [x, y] of r) { const id = Math.floor(x * 2) * 4096 + Math.floor(y * 2); let set = cells.get(id); if (!set) cells.set(id, set = new Set()); set.add(l); }
   for (const set of cells.values()) if (set.size > 1) for (const a of set) for (const b of set) if (a !== b) near.get(a).add(b);
+  // Царство, нарисованное поверх другой страны, тоже ей сосед, хотя границы и не рядом
+  if (!ready || whole) for (const a of lands) if (a.note !== undefined) for (const r of a.rings) for (let i = 0; i < r.length; i++) {
+    const [x, y] = r[i], [p, q] = r[(i + 1) % r.length], n = Math.min(40, Math.ceil(Math.hypot(p - x, q - y) * 2) || 1);
+    for (let k = 0; k < n; k++) { const u = x + (p - x) * k / n, v = y + (q - y) * k / n; for (const b of lands) if (b !== a && !near.get(a).has(b) && u >= b.box[0] && u <= b.box[2] && v >= b.box[1] && v <= b.box[3] && inUnion(b.rings, u, v)) { near.get(a).add(b); near.get(b).add(a); } }
+  }
   for (const g of APART) for (const a of lands) if (g.includes(a.key)) for (const b of lands) if (a.key !== b.key && g.includes(b.key)) near.get(a).add(b);
   for (const l of lands) {
     let i = whole ? undefined : ready?.get(l.key);
@@ -62,20 +76,24 @@ const paintLands = (lands, snap, whole) => {
 // Площадь контура в км²: долгота и синус широты дают равную площадь
 const sizeOf = r => Math.round(Math.abs(r.reduce((s, [a, b], i) => { const [p, q] = r[(i + 1) % r.length]; return s + (p - a) * (Math.sin(b * RAD) + Math.sin(q * RAD)) / 2; }, 0)) * RAD * 6371 ** 2);
 // Имя с поправкой из FIX. Рамка сравнивается с серединой куска
-const fixed = (f, snap, t) => {
-  const name = String(f.attributes?.Name ?? "?"), on = RECENT.FIX.filter(q => q[0] === name && q[1] <= snap && snap <= q[2]); if (!on.length) return name;
+const fixed = (f, snap, t, year, alive) => {
+  const name = String(f.attributes?.Name ?? "?"), on = RECENT.FIX.filter(q => q[0] === name && (q[1] <= snap && snap <= q[2] && !(year > q[2] && RECENT.BACK.includes(name)) || q[3] === null && q[1] <= year && year <= q[2] && alive.has(nameOf(name)))); if (!on.length) return name;
   let w = 1e9, s = 1e9, e = -1e9, n = -1e9;
   for (const ring of f.geometry?.rings ?? []) { let x = 0, y = 0; for (const [a, b] of ring) { x += a; y += b; const p = t.translate[0] + x * t.scale[0], q = t.translate[1] - y * t.scale[1]; if (p < w) w = p; if (p > e) e = p; if (q < s) s = q; if (q > n) n = q; } }
   const x = (w + e) / 2, y = (s + n) / 2, hit = on.find(q => !q[4] || (q[4][0] <= x && x <= q[4][2] && q[4][1] <= y && y <= q[4][3])); return hit ? hit[3] : name;
 };
-const build = (json, snap, whole) => {
+const ringsOf = q => Array.isArray(q[4][0][0]) ? q[4] : [q[4]];
+// Преемник: царство, которое началось позже и лежит на той же земле
+const heir = (q, alive) => [...alive.values()].some(r => r[1] > q[2] && [[q, r], [r, q]].some(([a, b]) => ringsOf(a).some(s => s.some(([x, y]) => inside(ringsOf(b), x, y)))));
+const build = (json, snap, whole, year) => {
   if (!Array.isArray(json?.features)) throw new Error(json?.error?.message ?? "нет границ в ответе");
-  const t = json.transform, by = new Map();
+  const t = json.transform, by = new Map(), alive = new Map(), gone = new Set();
+  for (const q of RECENT.REALMS) if (q[1] <= year && year <= q[2] && !alive.has(q[0])) alive.set(q[0], q);
   for (const f of json.features) {
     // Грубые куски Грузии и Молдовы: сами страны берутся из OWNED целиком, занятая земля из HELD
     if (f.attributes?.Name === "Russian-occupied territories") continue;
     if (snap >= RECENT.SYRIA && f.attributes?.Name === "Mujahideen") continue;
-    const src = RECENT.RENAME[snap]?.find(([name, area]) => name === f.attributes?.Name && area === f.attributes?.AreaSqKM)?.[2] ?? fixed(f, snap, t); if (!src) continue;
+    const src = RECENT.RENAME[snap]?.find(([name, area]) => name === f.attributes?.Name && area === f.attributes?.AreaSqKM)?.[2] ?? fixed(f, snap, t, year, alive); if (!src) { gone.add(nameOf(f.attributes?.Name)); continue; }
     const ru = nameOf(src), key = ru ?? src;
     let land = by.get(key);
     if (!land) by.set(key, land = { key, known: ru !== undefined, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
@@ -91,10 +109,15 @@ const build = (json, snap, whole) => {
     }
   }
   // Царства из REALMS лежат в самом низу: там, где источник рисует другую страну, видна она. С единицей в конце — поверх
-  for (const [key, from, to, , ring, top] of RECENT.REALMS) if (from <= snap && snap <= to && !by.has(key)) { const rings = project([ring]), xs = rings[0].map(p => p[0]), ys = rings[0].map(p => p[1]); by.set(key, { key, known: true, order: top ? 1 : 1e9, area: sizeOf(ring), rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }); }
+  // Без царства на этот год: снятое с карты-источника ждёт своего года, а кончившееся стоит до следующей карты, если на его земле нет преемника
+  for (const q of RECENT.REALMS) {
+    const [key, from, to, note, , top] = q; if (by.has(key) || (alive.has(key) ? alive.get(key) !== q : from > snap || snap > to || (year < from ? !gone.has(key) : heir(q, alive)))) continue;
+    const rings = project(ringsOf(q)), all = rings.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+    by.set(key, { key, known: true, note, order: top ? 1 : 1e9, area: ringsOf(q).reduce((s, r) => s + sizeOf(r), 0), rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+  }
   if (snap > 1991) for (const [key, o] of Object.entries(snap >= RECENT.SYRIA ? { ...RECENT.OWNED, ...RECENT.LATE } : RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   const lands = [...by.values()].filter(l => l.rings.length).sort((a, b) => (b.order ?? b.area) - (a.order ?? a.area));
-  paintLands(lands, snap, whole);
+  paintLands(lands, year, whole);
   for (const l of lands) {
     l.path = new Path2D();
     for (const r of l.rings) { r.forEach(([x, y], i) => i ? l.path.lineTo(x, y) : l.path.moveTo(x, y)); l.path.closePath(); }
@@ -111,8 +134,8 @@ const readMap = name => {
   packs.set(name, job); while (packs.size > 12) packs.delete(packs.keys().next().value);
   job.catch(() => packs.delete(name)); return job;
 };
-const fetchLands = (snap, fine = false) => {
-  const id = snap + (fine ? "|d" : "|b");
+const fetchLands = (year, fine = false) => {
+  const snap = sources.get(year) ?? year, id = year + (fine ? "|d" : "|b");
   if (cache.has(id)) { const v = cache.get(id); cache.delete(id); cache.set(id, v); return Promise.resolve(v); }
   if (flying.has(id)) return flying.get(id);
   const kind = fine ? "d" : "b";
@@ -120,7 +143,7 @@ const fetchLands = (snap, fine = false) => {
   const job = Promise.all([from, ...more.map(q => q[2])].map(packOf)).then(all => {
     const { transform } = all[0], take = ({ shapes, years }, y, only) => { const list = years[y]; if (!list) throw new Error("нет карты на " + y); return list.filter(q => !only || q[0] === only).map(([Name, AreaSqKM, i]) => ({ attributes: { Name, AreaSqKM }, geometry: { rings: shapes[i] } })); };
     const features = [...take(all[0], from), ...more.flatMap((q, i) => take(all[i + 1], q[2], q[1]))];
-    return seal(build({ transform, features }, snap, !fine), id);
+    return seal(build({ transform, features }, snap, !fine, year), id);
   }).then(lands => {
     cache.set(id, lands); while (cache.size > 60) cache.delete(cache.keys().next().value);
     return lands;
@@ -783,7 +806,7 @@ const point = (x, y) => {
   if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : TRIBES.ABOUT.find(q => q[0] === hit.key && q[1] <= state.year && state.year <= q[2])?.[3] ?? (shown(hit.key) ? "Много отдельных племён" : kinds.get(hit.key) ?? "Народ"));
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
   if (claim) more.textContent += ". " + claim[4];
-  const status = !held && !hit.tribe && (RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2] ?? RECENT.REALMS.findLast(q => q[0] === hit.key && q[1] <= state.year + 3 && state.shown <= q[2])?.[3]);
+  const status = !held && !hit.tribe && (RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2] ?? hit.note ?? RECENT.REALMS.findLast(q => q[0] === hit.key && q[1] <= state.year + 3 && state.shown <= q[2])?.[3]);
   if (status) more.textContent += (more.textContent ? ". " : "") + status;
   if (held) more.textContent = held.note ?? "Эта часть под контролем: " + held.by;
   tip.style.transform = `translate(${Math.max(6, x + 16 + tip.offsetWidth > W ? x - 12 - tip.offsetWidth : x + 16)}px, ${Math.max(6, y + 16 + tip.offsetHeight > H ? y - 12 - tip.offsetHeight : y + 16)}px)`;
