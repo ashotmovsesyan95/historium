@@ -418,6 +418,7 @@ Western Zones of Germany=Германия: западные зоны
 West Berlin=Западный Берлин
 British Occupation=Британские войска
 Aden Protectorate=Аден
+Cypriot Kingdoms=Царства Кипра
 Cyprus=Кипр
 Straits Zone=Зона проливов
 Allies in Thrace=Войска Антанты

@@ -91,7 +91,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820021, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798820023, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -122,6 +122,8 @@ const wilds = new Map(), wildLand = key => ({ key, known: true, tribe: true, are
 const isCulture = key => /ультур|бронзовый век|неолит|Саньсиндуй|Сяцзядянь/.test(key ?? "");
 // Родственные народы одного цвета, и границ между ними нет. Без известной родни цвет нейтральный
 const kin = new Map(Object.entries(TRIBES.KIN).flatMap(([name, [colour, list]]) => list.split(", ").map(who => [who, { name, colour }])));
+const kinds = new Map(Object.entries(TRIBES.KINDS).flatMap(([kind, list]) => list.split(", ").map(who => [who, kind])));
+const shown = key => TRIBES.SHOWN.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3];
 const tint = key => kin.get(key)?.colour ?? (isCulture(key) ? "#EAE3D6" : "#ECEAE4");
 // Контуры одного племени с двух карт складываются, как их закрашивает холст
 // Стороны длинного контура разложены по полосам широты: проверяются только те, что пересекают нужную
@@ -518,10 +520,12 @@ const naming = function* () {
     } });
     if (!runs.length || !l.known || l.empty || (l.tribe && named.has(l.key))) continue;
     const fits = (x, y, w) => (line[Math.round(y / ROW)] ?? []).some(r => r[0] <= x - w / 2 && r[1] >= x + w / 2);
-    const text = l.tribe ? l.key : called(l.key), words = text.split(" "), forms = [[text]];
-    if (words.length > 1) { let best = 1, gap = 1e9; for (let i = 1; i < words.length; i++) { const g = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length); if (g < gap) { gap = g; best = i; } } forms.push([words.slice(0, best).join(" "), words.slice(best).join(" ")]); }
     const mid = runs.reduce((s, r) => s + r[2] * (r[1] - r[0]), 0) / runs.reduce((s, r) => s + r[1] - r[0], 0);
     let done = null;
+    // Длинная подпись не влезла — пробуем короткую
+    for (const text of l.tribe ? [shown(l.key), l.key].filter(Boolean) : [called(l.key)]) {
+    const words = text.split(" "), forms = [[text]];
+    if (words.length > 1) { let best = 1, gap = 1e9; for (let i = 1; i < words.length; i++) { const g = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length); if (g < gap) { gap = g; best = i; } } forms.push([words.slice(0, best).join(" "), words.slice(best).join(" ")]); }
     for (const size of l.tribe ? [20, 17, 15, 13, 11, 10] : [20, 17, 15, 13, 11]) {
       for (const lines of forms) {
         c.font = letters(l, size); const w = Math.max(...lines.map(t => c.measureText(t).width)), t = size * 1.15 * lines.length; let top = -1e9;
@@ -537,6 +541,8 @@ const naming = function* () {
         if (done) break;
       }
       if (done) break;
+    }
+    if (done) break;
     }
     if (done) { for (const [r, q] of own) held[r].push(q); named.add(l.key); put(done); taken.push([done.x - done.w / 2 - 3, done.y - done.t / 2 - 2, done.w + 6, done.t + 4]); }
   }
@@ -605,7 +611,9 @@ const scene = function* () {
     const shift = toScreen(0, 0), from = ((shift[0] + shift[1]) % 8 + 8) % 8 - 8; for (let x = from; x < W + H; x += 8) { c.moveTo(x, 0); c.lineTo(x - H, H); }
     c.stroke(); c.restore(); yield 1500;
   }
-  for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); yield weigh(l) * 0.5; }
+  // Контуры соседей местами заходят друг на друга: видна только граница той страны, что лежит сверху
+  c.strokeStyle = WHITE; c.lineWidth = (k < 9 ? 0.8 : 1.3) / k;
+  for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); c.stroke(l.edge ?? l.path); yield weigh(l) * 1.5; }
   const tone = Object.fromEntries((state.base ?? []).map(l => [l.key, l.colour]));
   for (const h of heldNow()) {
     const land = (state.base ?? []).find(l => l.key === h.owner), own = tone[h.owner] ?? "#F1F1EF";
@@ -616,7 +624,7 @@ const scene = function* () {
     c.stroke(); c.restore(); yield 1500;
   }
   c.strokeStyle = WHITE; c.lineWidth = (k < 9 ? 0.8 : 1.3) / k;
-  for (const l of lands) { c.stroke(l.edge ?? l.path); yield weigh(l); }
+  for (const h of heldNow()) { c.save(); c.clip(h.path); for (const l of lands) if (l.key === h.owner || l.key === h.by) c.stroke(l.edge ?? l.path); c.restore(); yield 1500; }
 };
 // Обводка земли под указателем: на своём прозрачном листе, сама карта не перерисовывается
 const mark = () => {
@@ -626,6 +634,11 @@ const mark = () => {
   const over = lands.filter(l => l.key === key);
   c.strokeStyle = INK; c.lineWidth = 1.8 / k;
   for (const l of over) c.stroke(l.edge ?? l.path);
+  // Где сверху лежит сосед, обводка идёт по его краю, а не под ним
+  const last = over[over.length - 1], above = last ? lands.slice(lands.indexOf(last) + 1).filter(l => over.some(o => l.box[0] <= o.box[2] && l.box[2] >= o.box[0] && l.box[1] <= o.box[3] && l.box[3] >= o.box[1])) : [];
+  if (!above.length) return;
+  c.lineWidth = 3.6 / k; for (const o of over) { c.save(); c.clip(o.path); for (const l of above) c.stroke(l.edge ?? l.path); c.restore(); }
+  c.save(); c.globalCompositeOperation = "destination-out"; for (const l of above) c.fill(l.path); c.restore();
 };
 // Карта рисуется один раз с запасом по краям (PAD), а при движении сдвигается и растягивается готовый рисунок.
 // Новый рисунок готовится за сценой порциями, по нескольку миллисекунд на кадр, и подменяет старый целиком: движение не замирает.
@@ -743,9 +756,9 @@ const point = (x, y) => {
   const held = hit && heldNow().find(h => inside(h.rings, a, b));
   const own = hit && !hit.tribe ? hit.key : null; if (own !== state.hover) { state.hover = own; draw(); } // выделяются только государства, у народов одно описание
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
-  const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? hit.key : called(hit.key);
+  const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? shown(hit.key) ?? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
-  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : TRIBES.ABOUT.find(q => q[0] === hit.key && q[1] <= state.year && state.year <= q[2])?.[3] ?? "Народ или племя");
+  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : TRIBES.ABOUT.find(q => q[0] === hit.key && q[1] <= state.year && state.year <= q[2])?.[3] ?? (shown(hit.key) ? "Много отдельных племён" : kinds.get(hit.key) ?? "Народ"));
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
   if (claim) more.textContent += ". " + claim[4];
   const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];
