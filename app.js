@@ -6,8 +6,7 @@ const nameOf = src => RU[src] ?? RULERS[src] ?? (/^Constantine the Great\s/.test
 SNAPS.push(RECENT.NOW, ...RECENT.ADDED); SNAPS.sort((a, b) => a - b); // карта 2024 года с правками из recent.js и свои карты древности
 const $ = id => document.getElementById(id);
 const INK = "#111111", LAND = "#ECECE8", SEA = "#BFD2DE", WHITE = "#FFFFFF";
-const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", "#CBAF92", "#C5CB7C", "#AEB9C6"];
-const OWN = [[/^Дакия$/, 6], [/Рим|Визант|Никей|Трапезунд|Латинск|Итал/, 0], [/Перси|Парф|Сасан|Ахемен|Сефев|Каджар|Иран|Афшар|Зенд|Мидия|Герман|Пруссия/, 1], [/Осман|Турция|Сельдж|Румск|Омейяд|Аббасид|Праведн|Мамлюк/, 2], [/Росси|Рус|Моск|СССР|Франц|Франк/, 3], [/Грузи|Картл|Ибери|Кахет|Имерет|Британ|Англ/, 4], [/Алвани|Албани|Азербайдж|Ширван|Египет|Птолем|Испан/, 5], [/Армен|Урарту|Китай|Империя (Цинь|Хань|Тан|Мин|Цин)|США/, 4], [/Канад|Австрал|Инди|Маурь|Гупт|Могол/, 7], [/Бразил|Инк|Мали|Эфиоп/, 2]];
+const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", "#CBAF92", "#C5CB7C", "#B0ABB3", "#E2A8C8"];
 // Кадр каждого региона из виджета: середина и размер в точках его карты
 const VIEWS = { w: [640, 546, 1224, 800], k: [612, 652, 640, 472], v: [678, 579, 677, 498], e: [612, 605, 606, 420], a: [640, 640, 560, 520], f: [640, 640, 460, 520], n: [640, 640, 530, 520], s: [640, 640, 330, 520], o: [640, 640, 600, 520] };
 const SEAS = [["Тихий океан", -148, 33, 0], ["Тихий океан", 172, -12, 0], ["Атлантический океан", -38, 28, 0], ["Атлантический океан", -17, -30, 0], ["Индийский океан", 78, -22, 0], ["Чёрное море", 34.5, 43.2, 14], ["Каспийское море", 50.6, 41.6, 14], ["Средиземное море", 18, 34.8, 9], ["Красное море", 37.8, 21, 12], ["Аравийское море", 63, 16, 8], ["Бенгальский залив", 89, 14, 8], ["Балтийское море", 19.3, 57, 14], ["Северное море", 3, 56.5, 14], ["Карибское море", -75, 14.8, 8], ["Тасманово море", 161, -39, 6]];
@@ -47,32 +46,10 @@ const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note, name]) => { con
 const claims = () => RECENT.CLAIM.filter(q => q[0] <= state.year && state.year <= q[1]);
 const called = key => RECENT.CALLED.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3] ?? key;
 const heldNow = () => HELD.filter(h => h.from <= state.year && state.year <= h.to);
-const cache = new Map(), flying = new Map(), hues = new Map(), huesOf = new Map();
-// APART: эти земли лежат рядом через море или в одной стране, поэтому цвета у них разные
-const APART = [["Масесилы", "Мавретания"], ["Масесилы", "Мавры"], ["Дакия", "Римская республика"], ["Дакия", "Римская империя"], ...["Куэ", "Хилакку", "Мелид", "Куммух", "Гургум", "Самаль", "Каркемиш", "Унки", "Арпад", "Хамат", "Дамасское царство", "Аммон", "Моав", "Эдом", "Иудея"].map(n => ["Ассирия", n]), ...["Киликия", "Аммон", "Моав", "Эдом", "Иудея"].map(n => ["Вавилония", n]), ["Рюкю", "Империя Цин"], ["Рюкю", "Империя Мин"], ["Рюкю", "Япония (сёгунат Токугава)"], ["Рюкю", "Япония"], ["Союзники Токугавы", "Союзники Тоётоми", "Япония (эпоха Сэнгоку)", "Владения Токугавы Иэясу", "Владения Тоётоми Хидэёри", "Клан Датэ", "Клан Маэда", "Клан Симадзу", "Клан Тёсокабэ"]];
-// Цвет: прежний, если он не совпал с соседом, затем свой из виджета, затем самый редкий. Соседи — те, чьи границы проходят через одну клетку
-const paintLands = (lands, snap, whole) => {
-  const ready = huesOf.get(snap), cells = new Map(), near = new Map(lands.map(l => [l, new Set()])), used = HUES.map(() => 0), mine = new Map();
-  if (!ready || whole) for (const l of lands) for (const r of l.rings) for (const [x, y] of r) { const id = Math.floor(x * 2) * 4096 + Math.floor(y * 2); let set = cells.get(id); if (!set) cells.set(id, set = new Set()); set.add(l); }
-  for (const set of cells.values()) if (set.size > 1) for (const a of set) for (const b of set) if (a !== b) near.get(a).add(b);
-  // Царство, нарисованное поверх другой страны, тоже ей сосед, хотя границы и не рядом
-  if (!ready || whole) for (const a of lands) if (a.note !== undefined) for (const r of a.rings) for (let i = 0; i < r.length; i++) {
-    const [x, y] = r[i], [p, q] = r[(i + 1) % r.length], n = Math.min(40, Math.ceil(Math.hypot(p - x, q - y) * 2) || 1);
-    for (let k = 0; k < n; k++) { const u = x + (p - x) * k / n, v = y + (q - y) * k / n; for (const b of lands) if (b !== a && !near.get(a).has(b) && u >= b.box[0] && u <= b.box[2] && v >= b.box[1] && v <= b.box[3] && inUnion(b.rings, u, v)) { near.get(a).add(b); near.get(b).add(a); } }
-  }
-  for (const g of APART) for (const a of lands) if (g.includes(a.key)) for (const b of lands) if (a.key !== b.key && g.includes(b.key)) near.get(a).add(b);
-  for (const l of lands) {
-    let i = whole ? undefined : ready?.get(l.key);
-    if (i === undefined) {
-      const busy = new Set([...near.get(l)].map(n => mine.get(n.key))), own = OWN.find(([re]) => re.test(l.key))?.[1];
-      i = [hues.get(l.key), own].find(h => h !== undefined && !busy.has(h));
-      if (i === undefined) { const open = HUES.map((_, h) => h).filter(h => !busy.has(h)); i = (open.length ? open : HUES.map((_, h) => h)).reduce((a, b) => used[b] < used[a] ? b : a); }
-    }
-    used[i]++; mine.set(l.key, i); l.colour = HUES[i];
-    if (whole && !hues.has(l.key)) hues.set(l.key, i);
-  }
-  if (whole) huesOf.set(snap, mine);
-};
+const cache = new Map(), flying = new Map();
+// Цвет закреплён за страной навсегда (colours.js). Страна, которой нет в таблице, получает цвет по буквам имени: он тоже не меняется
+const HUE_OF = new Map(COLOURS.flatMap((names, i) => names.split("|").map(n => [n, i])));
+const hueOf = key => HUES[HUE_OF.get(key) ?? [...key].reduce((s, c) => (s * 31 + c.codePointAt(0)) % 9973, 7) % 9];
 // Площадь контура в км²: долгота и синус широты дают равную площадь
 const sizeOf = r => Math.round(Math.abs(r.reduce((s, [a, b], i) => { const [p, q] = r[(i + 1) % r.length]; return s + (p - a) * (Math.sin(b * RAD) + Math.sin(q * RAD)) / 2; }, 0)) * RAD * 6371 ** 2);
 // Имя с поправкой из FIX. Рамка сравнивается с серединой куска
@@ -117,7 +94,7 @@ const build = (json, snap, whole, year) => {
   }
   if (snap > 1991) for (const [key, o] of Object.entries(snap >= RECENT.SYRIA ? { ...RECENT.OWNED, ...RECENT.LATE } : RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   const lands = [...by.values()].filter(l => l.rings.length).sort((a, b) => (b.order ?? b.area) - (a.order ?? a.area));
-  paintLands(lands, year, whole);
+  for (const l of lands) l.colour = hueOf(l.key);
   for (const l of lands) {
     l.path = new Path2D();
     for (const r of l.rings) { r.forEach(([x, y], i) => i ? l.path.lineTo(x, y) : l.path.moveTo(x, y)); l.path.closePath(); }
