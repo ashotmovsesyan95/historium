@@ -40,7 +40,7 @@ const called = key => RECENT.CALLED.find(q => q[0] === key && q[1] <= state.year
 const heldNow = () => HELD.filter(h => h.from <= state.year && state.year <= h.to);
 const cache = new Map(), flying = new Map(), hues = new Map(), huesOf = new Map();
 // APART: эти земли лежат рядом через море или в одной стране, поэтому цвета у них разные
-const APART = [["Рюкю", "Империя Цин"], ["Рюкю", "Империя Мин"], ["Рюкю", "Япония (сёгунат Токугава)"], ["Рюкю", "Япония"], ["Союзники Токугавы", "Союзники Тоётоми", "Япония (эпоха Сэнгоку)", "Владения Токугавы Иэясу", "Владения Тоётоми Хидэёри", "Клан Датэ", "Клан Маэда", "Клан Симадзу", "Клан Тёсокабэ"]];
+const APART = [...["Куэ", "Хилакку", "Мелид", "Куммух", "Гургум", "Самаль", "Каркемиш", "Унки", "Арпад", "Хамат", "Дамасское царство", "Аммон", "Моав", "Эдом", "Иудея"].map(n => ["Ассирия", n]), ...["Киликия", "Аммон", "Моав", "Эдом", "Иудея"].map(n => ["Вавилония", n]), ["Рюкю", "Империя Цин"], ["Рюкю", "Империя Мин"], ["Рюкю", "Япония (сёгунат Токугава)"], ["Рюкю", "Япония"], ["Союзники Токугавы", "Союзники Тоётоми", "Япония (эпоха Сэнгоку)", "Владения Токугавы Иэясу", "Владения Тоётоми Хидэёри", "Клан Датэ", "Клан Маэда", "Клан Симадзу", "Клан Тёсокабэ"]];
 // Цвет: прежний, если он не совпал с соседом, затем свой из виджета, затем самый редкий. Соседи — те, чьи границы проходят через одну клетку
 const paintLands = (lands, snap, whole) => {
   const ready = huesOf.get(snap), cells = new Map(), near = new Map(lands.map(l => [l, new Set()])), used = HUES.map(() => 0), mine = new Map();
@@ -59,6 +59,8 @@ const paintLands = (lands, snap, whole) => {
   }
   if (whole) huesOf.set(snap, mine);
 };
+// Площадь контура в км²: долгота и синус широты дают равную площадь
+const sizeOf = r => Math.round(Math.abs(r.reduce((s, [a, b], i) => { const [p, q] = r[(i + 1) % r.length]; return s + (p - a) * (Math.sin(b * RAD) + Math.sin(q * RAD)) / 2; }, 0)) * RAD * 6371 ** 2);
 const build = (json, snap, whole) => {
   if (!Array.isArray(json?.features)) throw new Error(json?.error?.message ?? "нет границ в ответе");
   const t = json.transform, by = new Map();
@@ -80,8 +82,10 @@ const build = (json, snap, whole) => {
       land.rings.push(pts);
     }
   }
+  // Царства из REALMS лежат в самом низу: там, где источник рисует другую страну, видна она. С единицей в конце — поверх
+  for (const [key, from, to, , ring, top] of RECENT.REALMS) if (from <= snap && snap <= to && !by.has(key)) { const rings = project([ring]), xs = rings[0].map(p => p[0]), ys = rings[0].map(p => p[1]); by.set(key, { key, known: true, order: top ? 1 : 1e9, area: sizeOf(ring), rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }); }
   if (snap > 1991) for (const [key, o] of Object.entries(snap >= RECENT.SYRIA ? { ...RECENT.OWNED, ...RECENT.LATE } : RECENT.OWNED)) if (by.has(key)) { const l = by.get(key), all = (l.rings = project(o.rings)).flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); l.area = o.area; l.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
-  const lands = [...by.values()].filter(l => l.rings.length).sort((a, b) => b.area - a.area);
+  const lands = [...by.values()].filter(l => l.rings.length).sort((a, b) => (b.order ?? b.area) - (a.order ?? a.area));
   paintLands(lands, snap, whole);
   for (const l of lands) {
     l.path = new Path2D();
@@ -91,7 +95,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820024, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798820025, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -497,6 +501,13 @@ const naming = function* () {
     // Страны стоят вплотную: их отрезки сливаются
     dry.forEach((all, q) => { const out = []; for (const [a, b] of all.sort((a, b) => a[0] - b[0])) { const last = out[out.length - 1]; if (last && a - last[1] < 3) last[1] = Math.max(last[1], b); else out.push([a, b]); } dry[q] = out; });
   }
+  // Полосы страны по строкам экрана: название нижней страны не ложится на ту, что нарисована сверху
+  const strips = new Map(), stripsOf = l => {
+    let o = strips.get(l); if (o) return o; const cross = Array.from({ length: rows }, () => []);
+    for (const r of l.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ax, ay] = toScreen(...r[i]), [bx, by] = toScreen(...r[j]); if (ay === by) continue; for (let q = Math.max(0, Math.ceil(Math.min(ay, by) / ROW)), e = Math.min(rows - 1, Math.ceil(Math.max(ay, by) / ROW) - 1); q <= e; q++) cross[q].push(ax + (q * ROW - ay) / (by - ay) * (bx - ax)); }
+    o = cross.map(xs => { xs.sort((a, b) => a - b); const s = []; for (let i = 0; i + 1 < xs.length; i += 2) s.push([xs[i], xs[i + 1]]); return s; }); strips.set(l, o); return o;
+  };
+  const stack = landsNow().filter(seen);
   for (const l of [...landsNow(), ...state.tribes.slice().reverse()]) {
     if ((!l.known && !state.tribes.length) || !seen(l) || (l.box[2] - l.box[0]) * view.k < 22) continue;
     if (l.tribe && named.has(l.key) && !l.swap) continue;
@@ -507,11 +518,13 @@ const naming = function* () {
       const a = Math.max(0, Math.ceil(Math.min(ay, by) / ROW)), b = Math.min(rows - 1, Math.ceil(Math.max(ay, by) / ROW) - 1);
       for (let r = a; r <= b; r++) cross[r].push([ax + (r * ROW - ay) / (by - ay) * (bx - ax), ay > by ? 1 : -1]);
     }
+    const above = l.tribe ? [] : stack.slice(stack.indexOf(l) + 1).filter(u => u.box[0] < l.box[2] && u.box[2] > l.box[0] && u.box[1] < l.box[3] && u.box[3] > l.box[1]).map(stripsOf);
     const runs = [], line = [], own = [];
     cross.forEach((all, r) => { let n = 0; const xs = all.sort((a, b) => a[0] - b[0]).filter(q => { const was = n; n += q[1]; return !l.tribe || !was !== !n; }).map(q => q[0]); line[r] = []; for (let i = 0; i + 1 < xs.length; i += 2) {
       let bits = [[Math.max(xs[i], 4), Math.min(xs[i + 1], W - 4)]];
       // Название племени стоит только там, где его земля не закрыта державой
       if (l.tribe) bits = bits.flatMap(([a, b]) => dry[r].map(([p, q]) => [Math.max(a, p), Math.min(b, q)]).filter(s => s[1] > s[0]));
+      for (const s of above) for (const [p, q] of s[r]) bits = bits.flatMap(([a, b]) => [[a, Math.min(b, p)], [Math.max(a, q), b]].filter(s => s[1] > s[0]));
       if (l.tribe) for (const [p, q] of held[r]) bits = bits.flatMap(([a, b]) => [[a, Math.min(b, p)], [Math.max(a, q), b]].filter(s => s[1] > s[0]));
       // Точное имя без места для подписи не мешает подписать общее
       if (l.raised && !l.swap) own.push([r, [xs[i], xs[i + 1]]]); else held[r].push([xs[i], xs[i + 1]]);
@@ -761,7 +774,7 @@ const point = (x, y) => {
   if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : TRIBES.ABOUT.find(q => q[0] === hit.key && q[1] <= state.year && state.year <= q[2])?.[3] ?? (shown(hit.key) ? "Много отдельных племён" : kinds.get(hit.key) ?? "Народ"));
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
   if (claim) more.textContent += ". " + claim[4];
-  const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];
+  const status = !held && !hit.tribe && (RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2] ?? RECENT.REALMS.findLast(q => q[0] === hit.key && q[1] <= state.year + 3 && state.shown <= q[2])?.[3]);
   if (status) more.textContent += (more.textContent ? ". " : "") + status;
   if (held) more.textContent = held.note ?? "Эта часть под контролем: " + held.by;
   tip.style.transform = `translate(${Math.max(6, x + 16 + tip.offsetWidth > W ? x - 12 - tip.offsetWidth : x + 16)}px, ${Math.max(6, y + 16 + tip.offsetHeight > H ? y - 12 - tip.offsetHeight : y + 16)}px)`;
