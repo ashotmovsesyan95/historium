@@ -42,7 +42,7 @@ let W = 0, H = 0;
 const project = rings => rings.map(r => r.map(([a, b]) => [a, -merc(b)]));
 const pathOf = rings => { const p = new Path2D(); for (const r of rings) { r.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); } return p; };
 const inside = (rings, a, b) => rings.filter(r => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > b) !== (r[j][1] > b) && a < (r[j][0] - r[i][0]) * (b - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) on = !on; return on; }).length % 2 === 1;
-const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note, name]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, name, rings, path: pathOf(rings) }; });
+const HELD = RECENT.HELD.map(([from, to, owner, by, shape, note, name, trim]) => { const rings = project(RECENT.SHAPES[shape]); return { from, to, owner, by, note, name, trim, rings, path: pathOf(rings) }; });
 // Как земля звалась в этом году
 const claims = () => RECENT.CLAIM.filter(q => q[0] <= state.year && state.year <= q[1]);
 const called = key => RECENT.CALLED.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3] ?? key;
@@ -104,7 +104,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820032, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1801,1806,1814,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1943,1946,1957,1961,1990,1996]};
+const STAMP = 1798820033, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1943,1946,1957,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -639,8 +639,8 @@ const scene = function* () {
   for (const l of lands) { c.fillStyle = l.colour; c.fill(l.path); c.stroke(l.edge ?? l.path); yield weigh(l) * 1.5; }
   const tone = Object.fromEntries((state.base ?? []).map(l => [l.key, l.colour]));
   for (const h of heldNow()) {
-    const land = (state.base ?? []).find(l => l.key === h.owner), own = tone[h.owner] ?? "#F1F1EF";
-    c.save(); if (h.name && land) c.clip(land.path); c.fillStyle = own; c.fill(h.path); c.clip(h.path); plain();
+    const land = (h.trim ? lands : state.base ?? []).find(l => l.key === h.owner), own = tone[h.owner] ?? "#F1F1EF"; if (h.trim && !land) continue;
+    c.save(); if ((h.name || h.trim) && land) c.clip(land.path); c.fillStyle = own; c.fill(h.path); c.clip(h.path); plain();
     c.strokeStyle = !tone[h.by] || tone[h.by] === own ? h.name ? "#4A4A4A55" : "#5C5C5C" : tone[h.by]; c.lineWidth = 3; c.beginPath();
     const shift = toScreen(0, 0), from = ((shift[0] + shift[1]) % 7 + 7) % 7 - 7;
     for (let x = from; x < W + H; x += 7) { c.moveTo(x, 0); c.lineTo(x - H, H); }
@@ -776,7 +776,7 @@ const point = (x, y) => {
   const [a, b] = toMap(x, y), under = l => a >= l.box[0] && a <= l.box[2] && b >= l.box[1] && b <= l.box[3] && inUnion(l.rings, a, b);
   let hit = landsNow().findLast(under) ?? ((state.coast ?? []).some(under) ? state.tribes.findLast(under) : undefined);
   if (hit?.tribe && cut) { const who = cut.who(hit, a, b); if (who !== hit.key) hit = who ? state.tribes.find(l => l.key === who) : undefined; }
-  const held = hit && heldNow().find(h => inside(h.rings, a, b));
+  const held = hit && heldNow().find(h => (!h.trim || h.owner === hit.key) && inside(h.rings, a, b));
   const own = hit && !hit.tribe ? hit.key : null; if (own !== state.hover) { state.hover = own; draw(); } // выделяются только государства, у народов одно описание
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? shown(hit.key) ?? hit.key : called(hit.key);
