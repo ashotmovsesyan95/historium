@@ -21,7 +21,8 @@ const unmerc = y => (2 * Math.atan(Math.exp(y * RAD)) - Math.PI / 2) / RAD;
 const toLine = y => y < 0 ? y + 1 : y, fromLine = n => n <= 0 ? n - 1 : n;
 const clampYear = y => fromLine(Math.max(toLine(FIRST), Math.min(LAST, toLine(y))));
 const fmt = y => y < 0 ? -y + " до н. э." : y + " год";
-const mapOf = year => { if (RECENT.KEEP[year]) return RECENT.KEEP[year]; const next = SNAPS.find(y => y >= year); return next !== undefined && next - year <= 3 ? next : SNAPS.findLast(y => y <= year) ?? SNAPS[0]; };
+// С 1793 по 2001 год карта не забегает вперёд: каждая граница меняется в свой год, на карте положение на конец года
+const mapOf = year => { if (RECENT.KEEP[year]) return RECENT.KEEP[year]; if (year >= 1793 && year <= 2001) return SNAPS.findLast(y => y <= year); const next = SNAPS.find(y => y >= year); return next !== undefined && next - year <= 3 ? next : SNAPS.findLast(y => y <= year) ?? SNAPS[0]; };
 // Царства из REALMS меняются точно в свой год, даже если карты-источника на этот год нет. snapOf даёт год, с которого карта такая, mapOf — год карты-источника
 const EDGES = new Map(), sources = new Map(), yearBefore = y => y === 1 ? -1 : y - 1;
 for (const y of new Set(RECENT.REALMS.flatMap(q => [q[1], q[2] === -1 ? 1 : q[2] + 1]))) { const m = mapOf(y); if (y >= FIRST && y <= LAST && (m === y || !SNAPS.includes(y))) EDGES.set(m, [...EDGES.get(m) ?? [], y].sort((a, b) => a - b)); }
@@ -103,7 +104,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820027, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798820032, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1801,1806,1814,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1943,1946,1957,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
