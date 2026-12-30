@@ -119,7 +119,7 @@ const baseOf = year => year > TRIBES.LAST ? null : (TRIBES.YEARS.findLast(y => y
   .slice(1).concat(year >= 1500 ? "driver" : []).join(); // с 1500 года Северная Америка по подробной карте Драйвера
 const wilds = new Map(), wildLand = key => ({ key, known: true, tribe: true, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
 // Археологическая культура: чей это был народ, неизвестно, название дали учёные
-const isCulture = key => /ультур|бронзовый век|неолит/.test(key ?? "");
+const isCulture = key => /ультур|бронзовый век|неолит|Саньсиндуй|Сяцзядянь/.test(key ?? "");
 // Родственные народы одного цвета, и границ между ними нет. Без известной родни цвет нейтральный
 const kin = new Map(Object.entries(TRIBES.KIN).flatMap(([name, [colour, list]]) => list.split(", ").map(who => [who, { name, colour }])));
 const tint = key => kin.get(key)?.colour ?? (isCulture(key) ? "#EAE3D6" : "#ECEAE4");
@@ -745,7 +745,7 @@ const point = (x, y) => {
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? hit.key : called(hit.key);
   more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
-  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : "Народ или племя");
+  if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : TRIBES.ABOUT.find(q => q[0] === hit.key && q[1] <= state.year && state.year <= q[2])?.[3] ?? "Народ или племя");
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
   if (claim) more.textContent += ". " + claim[4];
   const status = !held && !hit.tribe && RECENT.STATUS[hit.key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2];
