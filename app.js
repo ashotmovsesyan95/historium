@@ -61,6 +61,13 @@ const paintLands = (lands, snap, whole) => {
 };
 // Площадь контура в км²: долгота и синус широты дают равную площадь
 const sizeOf = r => Math.round(Math.abs(r.reduce((s, [a, b], i) => { const [p, q] = r[(i + 1) % r.length]; return s + (p - a) * (Math.sin(b * RAD) + Math.sin(q * RAD)) / 2; }, 0)) * RAD * 6371 ** 2);
+// Имя с поправкой из FIX. Рамка сравнивается с серединой куска
+const fixed = (f, snap, t) => {
+  const name = String(f.attributes?.Name ?? "?"), on = RECENT.FIX.filter(q => q[0] === name && q[1] <= snap && snap <= q[2]); if (!on.length) return name;
+  let w = 1e9, s = 1e9, e = -1e9, n = -1e9;
+  for (const ring of f.geometry?.rings ?? []) { let x = 0, y = 0; for (const [a, b] of ring) { x += a; y += b; const p = t.translate[0] + x * t.scale[0], q = t.translate[1] - y * t.scale[1]; if (p < w) w = p; if (p > e) e = p; if (q < s) s = q; if (q > n) n = q; } }
+  const x = (w + e) / 2, y = (s + n) / 2, hit = on.find(q => !q[4] || (q[4][0] <= x && x <= q[4][2] && q[4][1] <= y && y <= q[4][3])); return hit ? hit[3] : name;
+};
 const build = (json, snap, whole) => {
   if (!Array.isArray(json?.features)) throw new Error(json?.error?.message ?? "нет границ в ответе");
   const t = json.transform, by = new Map();
@@ -68,7 +75,8 @@ const build = (json, snap, whole) => {
     // Грубые куски Грузии и Молдовы: сами страны берутся из OWNED целиком, занятая земля из HELD
     if (f.attributes?.Name === "Russian-occupied territories") continue;
     if (snap >= RECENT.SYRIA && f.attributes?.Name === "Mujahideen") continue;
-    const src = RECENT.RENAME[snap]?.find(([name, area]) => name === f.attributes?.Name && area === f.attributes?.AreaSqKM)?.[2] ?? String(f.attributes?.Name ?? "?"), ru = nameOf(src), key = ru ?? src;
+    const src = RECENT.RENAME[snap]?.find(([name, area]) => name === f.attributes?.Name && area === f.attributes?.AreaSqKM)?.[2] ?? fixed(f, snap, t); if (!src) continue;
+    const ru = nameOf(src), key = ru ?? src;
     let land = by.get(key);
     if (!land) by.set(key, land = { key, known: ru !== undefined, area: 0, rings: [], box: [1e9, 1e9, -1e9, -1e9] });
     land.area += Number(f.attributes?.AreaSqKM) || 0;
@@ -95,7 +103,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820026, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798820027, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -108,9 +116,10 @@ const fetchLands = (snap, fine = false) => {
   if (cache.has(id)) { const v = cache.get(id); cache.delete(id); cache.set(id, v); return Promise.resolve(v); }
   if (flying.has(id)) return flying.get(id);
   const kind = fine ? "d" : "b";
-  const job = readMap(kind + (PACKS[kind].findLast(y => y <= snap) ?? PACKS[kind][0])).then(({ transform, shapes, years }) => {
-    const list = years[snap === RECENT.NOW ? 2024 : snap]; if (!list) throw new Error("нет карты на " + snap);
-    const features = list.map(([Name, AreaSqKM, i]) => ({ attributes: { Name, AreaSqKM }, geometry: { rings: shapes[i] } }));
+  const from = snap === RECENT.NOW ? 2024 : RECENT.MADE[snap] ?? snap, more = RECENT.ADD.filter(q => q[0] === snap), packOf = y => readMap(kind + (PACKS[kind].findLast(q => q <= y) ?? PACKS[kind][0]));
+  const job = Promise.all([from, ...more.map(q => q[2])].map(packOf)).then(all => {
+    const { transform } = all[0], take = ({ shapes, years }, y, only) => { const list = years[y]; if (!list) throw new Error("нет карты на " + y); return list.filter(q => !only || q[0] === only).map(([Name, AreaSqKM, i]) => ({ attributes: { Name, AreaSqKM }, geometry: { rings: shapes[i] } })); };
+    const features = [...take(all[0], from), ...more.flatMap((q, i) => take(all[i + 1], q[2], q[1]))];
     return seal(build({ transform, features }, snap, !fine), id);
   }).then(lands => {
     cache.set(id, lands); while (cache.size > 60) cache.delete(cache.keys().next().value);
