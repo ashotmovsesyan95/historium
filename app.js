@@ -95,7 +95,7 @@ const build = (json, snap, whole) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820025, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
+const STAMP = 1798820026, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1815,1842,1861,1877,1912,1922,1939,1948,1976],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1806,1822,1840,1857,1868,1890,1912,1920,1936,1946,1961,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -365,7 +365,7 @@ const trim = () => {
     if (d[i] >>> 24 !== 255 || !(d[i] & 0xFFFFFF)) continue; const x = (i % w + 0.5) / K + X, y = (Math.floor(i / w) + 0.5) / K + Y;
     // Смесь двух цветов на прямом крае может совпасть с цветом далёкого народа
     if (id[i] >= 0) { const q = bounds[id[i]]; if (x > q[0] - 0.3 && x < q[2] + 0.3 && y > q[1] - 0.3 && y < q[3] + 0.3) continue; id[i] = -1; }
-    const hit = tiles.get(tile(x, y))?.findLast(q => x >= q.box[0] && x <= q.box[2] && y >= q.box[1] && y <= q.box[3] && (q.i < 0 ? inside : inUnion)(q.rings, x, y)); if (hit && hit.i >= 0) id[i] = hit.i;
+    const hit = tiles.get(tile(x, y))?.findLast(q => x >= q.box[0] && x <= q.box[2] && y >= q.box[1] && y <= q.box[3] && inUnion(q.rings, x, y)); if (hit && hit.i >= 0) id[i] = hit.i;
   }
   const spots = TRIBES.SPOTS.filter(s => s.from <= state.wildYear && state.wildYear <= s.to).flatMap(s => s.at.map(([a, b]) => ({ name: s.name === "-" ? EMPTY : s.name, x: a < -169 ? a + 360 : a, y: -merc(b), km: 111.2 * Math.cos(b * RAD) })));
   for (const q of cells) if (q.l.spot) q.at = spots.find(o => o.name === q.l.key && inside(q.rings, o.x, o.y));
@@ -763,7 +763,7 @@ canvas.addEventListener("dblclick", e => zoomAt(e.offsetX, e.offsetY, 1.8));
 $("zoom").addEventListener("click", e => { const z = +e.target.dataset.z; if (z) zoomAt(W / 2, H / 2, z); });
 // Что под указателем
 const point = (x, y) => {
-  const [a, b] = toMap(x, y), under = l => a >= l.box[0] && a <= l.box[2] && b >= l.box[1] && b <= l.box[3] && (l.tribe ? inUnion : inside)(l.rings, a, b);
+  const [a, b] = toMap(x, y), under = l => a >= l.box[0] && a <= l.box[2] && b >= l.box[1] && b <= l.box[3] && inUnion(l.rings, a, b);
   let hit = landsNow().findLast(under) ?? ((state.coast ?? []).some(under) ? state.tribes.findLast(under) : undefined);
   if (hit?.tribe && cut) { const who = cut.who(hit, a, b); if (who !== hit.key) hit = who ? state.tribes.find(l => l.key === who) : undefined; }
   const held = hit && heldNow().find(h => inside(h.rings, a, b));
