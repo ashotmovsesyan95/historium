@@ -3,68 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Historium: карта времени</title>
-<meta name="description" content="Карта мира от 14 400 года до н. э. до наших дней: границы государств и земли племён для каждого года.">
+<script>/* Старые ссылки вида historium.app/#w1150 ведут на карту */ if (/^#[a-z]-?\d/.test(location.hash)) location.replace("https://map.historium.app/" + location.hash);</script>
+<title>Historium: карта мира в любой год</title>
+<meta name="description" content="Историческая карта мира от 14 400 года до н. э. до наших дней. Выберите год и посмотрите границы государств, земли народов и древние города.">
 <link rel="canonical" href="https://historium.app/">
-<link rel="icon" href="icon.svg?v=1798477823" type="image/svg+xml">
-<link rel="icon" href="icon-48.png?v=1798477823" sizes="48x48" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png?v=1798477823">
-<meta name="apple-mobile-web-app-title" content="Historium">
-<meta name="theme-color" content="#bfd2de">
+<link rel="icon" href="icon.svg?v=1" type="image/svg+xml">
+<link rel="icon" href="icon-48.png?v=1" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=1">
+<meta name="theme-color" content="#c6d9e4">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Historium">
 <meta property="og:locale" content="ru_RU">
 <meta property="og:url" content="https://historium.app/">
-<meta property="og:title" content="Historium: карта времени">
-<meta property="og:description" content="Карта мира от 14 400 года до н. э. до наших дней: границы государств и земли племён для каждого года.">
-<meta property="og:image" content="https://historium.app/preview.jpg?v=1798477823">
+<meta property="og:title" content="Historium: карта мира в любой год">
+<meta property="og:description" content="Историческая карта мира от 14 400 года до н. э. до наших дней.">
+<meta property="og:image" content="https://historium.app/preview.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Историческая карта мира">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=1798820061">
+<link rel="stylesheet" href="home.css?v=1">
 </head>
 <body>
+<header>
+  <a class="brand" href="/"><img src="icon.svg?v=1" alt="" width="28" height="28">Historium</a>
+  <a class="go small" href="https://map.historium.app/">Открыть карту</a>
+</header>
+
 <main>
-  <div id="stage">
-    <canvas id="map" role="img" aria-label="Историческая карта"></canvas>
-    <div id="card">
-      <p id="brand"><img src="icon.svg" alt="" width="18" height="18">Historium</p>
-      <h1 id="year" aria-live="polite"></h1>
-      <p id="title"></p>
+  <section class="hero">
+    <h1>Карта мира<br>в любой год</h1>
+    <p class="lead">От 14 400 года до н. э. до наших дней: государства, народы и древние города.</p>
+    <a class="go" href="https://map.historium.app/">Открыть карту</a>
+
+    <div class="window" id="window">
+      <img id="under" alt="" width="1860" height="960">
+      <img id="over" alt="Карта мира в 117 году" width="1860" height="960">
+      <div class="dock">
+        <button id="play" type="button" aria-label="Остановить показ"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path class="pause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/><path class="start" d="M8 5l11 7-11 7z"/></svg></button>
+        <p class="when"><b id="year">117</b> <span id="era">год</span></p>
+        <p class="what" id="what">Римская империя при Траяне</p>
+        <input id="line" type="range" min="0" max="8" step="1" value="3" aria-label="Эпоха">
+        <a class="go small" id="same" href="https://map.historium.app/#w117">Открыть этот год</a>
+      </div>
     </div>
-    <div id="zoom"><button data-z="1.6" aria-label="Приблизить">+</button><button data-z="0.625" aria-label="Отдалить">−</button><button id="home" aria-label="Весь мир" title="Весь мир"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button></div>
-    <div id="legend">
-      <p id="held" hidden><i></i>Непризнанные и занятые земли</p>
+  </section>
+
+  <section>
+    <h2>Загляните в древние города</h2>
+    <p class="sub">Нажмите на город на карте, и откроется рисунок с рассказом. Городов уже двадцать.</p>
+    <div class="cities">
+      <a href="https://map.historium.app/#w565/constantinople"><img src="cities/constantinople.webp?v=1" alt="Константинополь, рисунок" width="960" height="600" loading="lazy"><span><b>Константинополь</b>около 565 года</span></a>
+      <a href="https://map.historium.app/#w110/rome"><img src="cities/rome.webp?v=1" alt="Рим, рисунок" width="960" height="600" loading="lazy"><span><b>Рим</b>около 110 года</span></a>
+      <a href="https://map.historium.app/#w1150/angkor"><img src="cities/angkor.webp?v=1" alt="Ангкор, рисунок" width="960" height="600" loading="lazy"><span><b>Ангкор</b>около 1150 года</span></a>
+      <a href="https://map.historium.app/#w-570/babylon"><img src="cities/babylon.webp?v=1" alt="Вавилон, рисунок" width="960" height="600" loading="lazy"><span><b>Вавилон</b>около 570 года до н. э.</span></a>
+      <a href="https://map.historium.app/#w1150/novgorod"><img src="cities/novgorod.webp?v=1" alt="Новгород, рисунок" width="960" height="600" loading="lazy"><span><b>Новгород</b>около 1150 года</span></a>
     </div>
-    <div id="status" role="status" hidden><span></span><button hidden>Повторить</button></div>
-    <div id="tip" hidden></div>
-    <aside id="place" aria-label="О месте"><img id="placePic" alt="" width="960" height="600"><button id="placeClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="placeText"></div></aside>
-    <section class="panel" id="sourcePanel" hidden><h2>Источники</h2><p id="source">Границы: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, Aligned Cliopatria 1.2, Bennett et al. 2025 / UC Merced GIS Center; названия и часть контуров с 1900 года исправлены. Новейшие границы и непризнанные республики: Natural Earth, DeepState (27.12.2026). Сирия: положение на декабрь 2026 года. Племена: <a href="https://github.com/aourednik/historical-basemaps" target="_blank" rel="noopener">historical-basemaps</a>, A. Ourednik, GPL-3.0. Индейцы с 1500 года: <a href="https://doi.org/10.5281/zenodo.17289576" target="_blank" rel="noopener">карта Драйвера 1953 года</a>, оцифровка Ч. Перро, и <a href="https://doi.org/10.5281/zenodo.12772630" target="_blank" rel="noopener">карта Нимуэндажу</a>, CC BY 4.0, упрощены и переведены; годы переселений добавлены. Остальные пробелы заполнены вручную по данным Википедии: там верно место, а границы условные. Цвет народа показывает языковую семью или группу родственных народов, цвет культуры — круг похожих культур; где родство неизвестно или спорно, цвет нейтральный. Древние берега: Sturt и др. 2013, Jakobsson и др. 2017, Graham и др. 2016, <a href="https://fieldmuseum.org/explore/pleistocene-sea-level-maps" target="_blank" rel="noopener">Voris 2000, Sathiamurthy и Voris 2006</a>, © The Field Museum, Williams и др. 2018, Mashayekh Poul 2016; между картами рассчитаны. Дно Жёлтого моря, Адриатики, Индии и Каспия, рельеф гор: <a href="https://doi.org/10.7289/V5C8276M" target="_blank" rel="noopener">ETOPO1, NOAA</a>. Уровни Каспия: Игнатов и др. 2020, <a href="https://hess.copernicus.org/articles/28/241/2024/" target="_blank" rel="noopener">Gelfan и др. 2024</a>, Kuzucuoğlu и Leroy 2023; озера Чад: Armitage и др. 2015; Арала: Micklin. Озёра и реки: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>, берега большинства озёр нынешние. Чёрное море: <a href="https://www.sciencedirect.com/science/article/abs/pii/S0277379108002928" target="_blank" rel="noopener">Giosan и др. 2009</a>, Lericolais и др. 2011. Старые русла Хуанхэ: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3472015/" target="_blank" rel="noopener">Chen и др. 2012</a>. Арал, Сарыкамыш и Узбой: <a href="https://www.cawater-info.net/aral/pdf/krivonogov-et-al-en.pdf" target="_blank" rel="noopener">Krivonogov и др. 2014</a>, Létolle и др. 2007. Ладога, Нева и Вуокса: <a href="https://www.hydro-sphere.ru/index.php/hydrosphere/en/article/download/57/41" target="_blank" rel="noopener">Subetto и др. 2020</a>, <a href="https://www.mdpi.com/2571-550x/7/3/31" target="_blank" rel="noopener">Ludikova и др. 2024</a>. Великие озёра: <a href="https://people.geo.msu.edu/schaetzl/PDFs/Larson-Great_lakes.pdf" target="_blank" rel="noopener">Larson и Schaetzl 2001</a>, озеро Агассис: <a href="https://www.geostrategis.com/PDF/review_lake_agassiz_history.pdf" target="_blank" rel="noopener">Thorleifson 1996</a>.</p></section>
-  </div>
-  <section id="time">
-    <div id="scale">
-      <input id="slider" type="range" step="1" aria-label="Год на ленте времени">
-      <div id="marks" aria-hidden="true"></div>
+  </section>
+
+  <section>
+    <h2>Что видно на карте</h2>
+    <div class="facts">
+      <a href="https://map.historium.app/#w-12000"><img src="eras/near-coast.webp?v=1" alt="Берингия на карте 12 000 года до н. э." width="1140" height="760" loading="lazy"><h3>Древние берега</h3><p>Когда-то Азию и Америку соединяла суша. На карте видно, как её затопило море.</p></a>
+      <a href="https://map.historium.app/#w1600"><img src="eras/near-people.webp?v=1" alt="Народы Северной Америки на карте 1600 года" width="1140" height="760" loading="lazy"><h3>Народы и племена</h3><p>Где не было государств, показано, кто там жил.</p></a>
+      <a href="https://map.historium.app/#w1920"><img src="eras/near-border.webp?v=1" alt="Европа на карте 1920 года" width="1140" height="760" loading="lazy"><h3>Границы год за годом</h3><p>С 1793 года карта меняется год за годом. Земли, занятые в войнах, заштрихованы.</p></a>
     </div>
-    <div id="bar">
-      <div id="steps"></div>
-      <button data-panel="sourcePanel" aria-expanded="false">Источники</button>
-    </div>
-    <form id="goto" novalidate>
-      <input id="want" type="number" inputmode="numeric" min="1" max="14400" step="1" aria-label="Перейти к году">
-      <select id="era" aria-label="Эра"><option value="1">н. э.</option><option value="-1">до н. э.</option></select>
+  </section>
+
+  <section class="last">
+    <h2>Какой год откроем?</h2>
+    <form id="ask" action="https://map.historium.app/">
+      <input id="want" type="number" inputmode="numeric" min="1" max="14400" step="1" placeholder="1492" aria-label="Год">
+      <div class="eras" role="radiogroup" aria-label="Эра">
+        <label><input type="radio" name="era" value="1" checked><span>н. э.</span></label>
+        <label><input type="radio" name="era" value="-1"><span>до н. э.</span></label>
+      </div>
+      <button class="go">Открыть</button>
     </form>
   </section>
 </main>
-<script src="data.js?v=1798820061"></script>
-<script src="rulers.js?v=1798820061"></script>
-<script src="recent.js?v=1798820061"></script>
-<script src="tribes.js?v=1798820061"></script>
-<script src="shelf.js?v=1798820061"></script>
-<script src="water.js?v=1798820061"></script>
-<script src="colours.js?v=1798820061"></script>
-<script src="places.js?v=1798820061"></script>
-<script src="app.js?v=1798820061"></script>
+
+<footer>
+  <a class="brand" href="/"><img src="icon.svg?v=1" alt="" width="24" height="24">Historium</a>
+  <p>Чем глубже в прошлое, тем приблизительнее границы. Основа карты: Cliopatria (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), historical-basemaps, Natural Earth и ETOPO1, с нашими исправлениями. Полный список открывается на <a href="https://map.historium.app/">карте</a> кнопкой «i».</p>
+</footer>
+<script src="home.js?v=1"></script>
 </body>
 </html>
