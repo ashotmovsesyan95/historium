@@ -5,7 +5,7 @@ const { SNAPS, REGIONS, RU, CITIES, FIRST } = GEO;
 const nameOf = src => RU[src] ?? RULERS[src] ?? (/^Constantine the Great\s/.test(src) ? RULERS["Constantine the Great"] : undefined);
 SNAPS.push(RECENT.NOW, FIRST, ...RECENT.ADDED); SNAPS.sort((a, b) => a - b); // карта 2024 года с правками из recent.js и свои карты древности
 const $ = id => document.getElementById(id);
-const INK = "#111111", LAND = "#ECECE8", SEA = "#BFD2DE", WHITE = "#FFFFFF";
+const INK = "#111111", LAND = "#FBFCFC", SEA = "#BFD2DE", WHITE = "#FFFFFF";
 const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", "#CBAF92", "#C5CB7C", "#B0ABB3", "#E2A8C8"];
 // Кадр каждого региона из виджета: середина и размер в точках его карты
 const VIEWS = { w: [640, 546, 1224, 800], k: [612, 652, 640, 472], v: [678, 579, 677, 498], e: [612, 605, 606, 420], a: [640, 640, 560, 520], f: [640, 640, 460, 520], n: [640, 640, 530, 520], s: [640, 640, 330, 520], o: [640, 640, 600, 520] };
@@ -105,7 +105,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820046, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820047, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -141,7 +141,8 @@ const isCulture = key => /ультур|бронзовый век|неолит|С
 const kin = new Map(Object.entries(TRIBES.KIN).flatMap(([name, [colour, list]]) => list.split(", ").map(who => [who, { name, colour }])));
 const kinds = new Map(Object.entries(TRIBES.KINDS).flatMap(([kind, list]) => list.split(", ").map(who => [who, kind])));
 const shown = key => TRIBES.SHOWN.find(q => q[0] === key && q[1] <= state.year && state.year <= q[2])?.[3];
-const tint = key => kin.get(key)?.colour ?? (isCulture(key) ? "#EAE3D6" : "#ECEAE4");
+// Пустая земля белая: серая она сливалась с землями охотников
+const tint = key => key === EMPTY ? LAND : kin.get(key)?.colour ?? (isCulture(key) ? "#EAE3D6" : "#ECEAE4");
 // Контуры одного племени с двух карт складываются, как их закрашивает холст
 // Стороны длинного контура разложены по полосам широты: проверяются только те, что пересекают нужную
 const bands = new WeakMap();
@@ -327,7 +328,7 @@ const seal = (all, base) => {
   }
   return all;
 };
-const layer = document.createElement("canvas"); let shoreMask = null;
+const layer = document.createElement("canvas"), bare = document.createElement("canvas"); let shoreMask = null;
 const sheet = cv => { const g = cv.getContext("2d"); if (cv.width !== c.canvas.width || cv.height !== c.canvas.height) { cv.width = c.canvas.width; cv.height = c.canvas.height; } else { g.reset(); } g.setTransform(c.getTransform()); g.lineJoin = "round"; return g; };
 const stamp = (g, cv, how) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); if (how) g.globalCompositeOperation = how; g.drawImage(cv, 0, 0); g.restore(); };
 // Все племена года: снизу народы по точкам, сверху карта-источник
@@ -599,11 +600,11 @@ const ARAL = pathOf([[[58.2, 44.3], [58.3, 45.5], [58.9, 46.1], [59.7, 46.4], [6
 // Серый, голубой и бирюзовый в бледном виде сливались с морем: для них свои оттенки
 // Точных границ у народов не было, поэтому соседние цвета переходят один в другой: лист уменьшается вдвое несколько раз и растягивается обратно
 const small = Array.from({ length: 6 }, () => document.createElement("canvas"));
-const soften = (g, times) => {
+const soften = (g, times, how = "source-over") => {
   let from = g.canvas; const { width: w, height: h } = from;
   for (let i = 0; i < times; i++) { const cv = small[i], q = cv.getContext("2d"), a = Math.ceil(w / 2 ** (i + 1)), b = Math.ceil(h / 2 ** (i + 1)); if (cv.width !== a || cv.height !== b) { cv.width = a; cv.height = b; } else q.clearRect(0, 0, a, b); q.drawImage(from, 0, 0, i ? from.width / 2 : w / 2, i ? from.height / 2 : h / 2); from = cv; }
   for (let i = times - 2; i >= 0; i--) { const cv = small[i], q = cv.getContext("2d"); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(from, 0, 0, from.width * 2, from.height * 2); from = cv; }
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(from, 0, 0, from.width * 2, from.height * 2); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = how; g.drawImage(from, 0, 0, from.width * 2, from.height * 2); g.restore();
 };
 const scene = function* () {
   const dpr = devicePixelRatio || 1, { k } = view, plain = () => c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -623,12 +624,15 @@ const scene = function* () {
     const m = sheet(shoreMask), g = sheet(layer); m.lineWidth = 1.2 / k;
     for (const l of coast) if (seen(l)) { m.fill(l.path); m.stroke(l.path); yield weigh(l) * 1.5; }
     if (aral) { m.globalCompositeOperation = "destination-out"; m.fill(ARAL); m.stroke(ARAL); }
+    // Край пустой земли размыт шире, чем границы народов: где кончались последние стоянки, точно не известно
+    const none = tribes.some(l => l.key === EMPTY) ? sheet(bare) : null, blur = (k < 5 ? 2 : k < 12 ? 3 : 4) + Math.round(Math.log2(dpr)); if (none) none.fillStyle = LAND;
     for (const l of tribes) {
-      if (l.empty && !l.swap) continue;
       each(g, l, who => { g.fillStyle = tint(who); g.fill(l.path); });
-      yield weigh(l) + 400 * (cut?.shares.get(l)?.length ?? 1);
+      if (none) each(none, l, who => { none.globalCompositeOperation = who === EMPTY ? "source-over" : "destination-out"; none.fill(l.path); });
+      yield (weigh(l) + 400 * (cut?.shares.get(l)?.length ?? 1)) * (none ? 2 : 1);
     }
-    soften(g, (k < 5 ? 2 : k < 12 ? 3 : 4) + Math.round(Math.log2(dpr))); yield 2000;
+    soften(g, blur); yield 2000;
+    if (none) { soften(none, Math.min(blur + (k < 4 ? 1 : 2), small.length), "copy"); stamp(g, bare); yield 2000; }
     stamp(g, shoreMask, "destination-in"); stamp(c, layer); yield 3000;
   }
   for (const [, , who, box] of claims()) { // земля племён, которую страна уже считала своей
