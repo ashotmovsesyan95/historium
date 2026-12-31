@@ -58,7 +58,7 @@ h2 { margin: 0 0 6px; font-size: 15px; }
 #goto input { width: 78px; font-weight: 600; text-align: center; appearance: textfield; }
 #goto input::-webkit-inner-spin-button { appearance: none; }
 
-@media (max-width: 1200px) { #marks span:nth-child(odd) { display: none; } }
+@media (max-width: 1500px) { #marks span:nth-child(even) { display: none; } }
 @media (max-width: 960px) {
   #bar { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px 4px; }
   #steps { display: contents; }
@@ -66,12 +66,12 @@ h2 { margin: 0 0 6px; font-size: 15px; }
   #bar > button { grid-column: span 2; order: 1; justify-self: stretch; }
   #goto { grid-column: span 6; order: 1; margin: 0; }
   #goto input, #goto select { font-size: 16px; }
-  #marks span:nth-child(odd) { display: none; }
 }
+@media (max-width: 760px) { #marks span { display: none; } #marks span:nth-child(3), #marks span:nth-child(7), #marks span:nth-child(11), #marks span:nth-child(15), #marks span:nth-child(17) { display: inline; } }
 @media (max-width: 600px) {
   #marks { font-size: 11px; }
   #marks span { display: none; }
-  #marks span:nth-child(2), #marks span:nth-child(6), #marks span:nth-child(10), #marks span:nth-child(12), #marks span:nth-child(14) { display: inline; }
+  #marks span:nth-child(3), #marks span:nth-child(7), #marks span:nth-child(11), #marks span:nth-child(15), #marks span:nth-child(17) { display: inline; }
   #card { max-width: 215px; padding: 7px 12px 8px; }
   #card p { font-size: 13px; }
   h1 { font-size: 24px; }
