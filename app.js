@@ -107,7 +107,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820058, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820059, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -550,7 +550,7 @@ const naming = function* () {
 const names = function* (o) {
   const { out } = o, mine = new Set(), area = $("stage").getBoundingClientRect();
   // Названия не прячутся под кнопками и карточкой года
-  const taken = o.taken ??= [$("card"), $("zoom"), ...$("legend").children].map(n => n.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - area.left - 4, b.top - area.top - 4, b.width + 8, b.height + 8]);
+  const taken = o.taken ??= [$("card"), $("zoom"), ...(state.place || state.land ? [$("place")] : []), ...$("legend").children].map(n => n.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - area.left - 4, b.top - area.top - 4, b.width + 8, b.height + 8]);
   const free = (x, y, w, h) => x > 6 && x + w < W - 6 && y > 4 && y + h < H - 4 && !taken.some(t => x < t[0] + t[2] && x + w > t[0] && y < t[1] + t[3] && y + h > t[1]);
   const put = q => { const [a, b] = toMap(q.x, q.y); out.push({ ...q, at: [a + turnX, b] }); };
   c.textBaseline = "middle";
@@ -877,7 +877,7 @@ canvas.addEventListener("pointermove", e => {
   if (other) { const d = q => Math.hypot(q[0] - other[0], q[1] - other[1]) || 1; return zoomAt((now[0] + other[0]) / 2, (now[1] + other[1]) / 2, d(now) / d(old)); }
   $("tip").hidden = true; view.x -= (now[0] - old[0]) / view.k; view.y -= (now[1] - old[1]) / view.k; hold(view); draw(); settle(160);
 });
-const lift = e => { if (!fingers.delete(e.pointerId)) return; if (!fingers.size) canvas.classList.remove("drag"); if (e.type === "pointerup" && moved < 5) { const p = placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 11 : view.k < 2.5 ? 8 : 16); const land = p ? null : stateAt(e.offsetX, e.offsetY); openCard({ place: p ?? null, land }); if (p || land) $("tip").hidden = true; else point(e.offsetX, e.offsetY); } };
+const lift = e => { if (!fingers.delete(e.pointerId)) return; if (!fingers.size) canvas.classList.remove("drag"); if (e.type === "pointerup" && moved < 5) { const p = placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 11 : view.k < 2.5 ? 8 : 16); const land = p ? null : stateAt(e.offsetX, e.offsetY); openCard({ place: p ?? null, land }, false, [e.offsetX, e.offsetY]); if (p || land) $("tip").hidden = true; else point(e.offsetX, e.offsetY); } };
 canvas.addEventListener("pointerup", lift); canvas.addEventListener("pointercancel", lift);
 canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { $("tip").hidden = true; if (state.hover) { state.hover = null; draw(); } } });
 canvas.addEventListener("dblclick", e => zoomAt(e.offsetX, e.offsetY, 1.8));
@@ -922,7 +922,7 @@ const areaChart = (run, colour) => {
   box.onclick = e => { const b = box.getBoundingClientRect(); setYear(fromLine(Math.round(x0 + (e.clientX - b.left) / b.width * wide))); }; return box;
 };
 const fillPlace = p => {
-  const facts = make("dl"), credit = make("p", "Рисунок примерный, не фотография. Источник: ", { className: "credit" }), owner = state.base && topLand(p.at[0], -merc(p.at[1]));
+  const facts = make("dl"), credit = make("p", "Источник: ", { className: "credit" }), owner = state.base && topLand(p.at[0], -merc(p.at[1]));
   for (const [name, value] of p.facts) facts.append(make("dt", name), make("dd", value));
   if (owner) { const dd = make("dd", "", { className: "chips" }); dd.append(make("button", called(owner.key), { type: "button", onclick: () => openCard({ land: owner.key }) })); facts.append(make("dt", "Чья земля"), dd); }
   credit.append(make("a", p.source[0], { href: p.source[1], target: "_blank", rel: "noopener" }));
@@ -958,9 +958,18 @@ const fillLand = key => {
   $("placeText").replaceChildren(...parts, facts);
 };
 const fillCard = () => { if (state.place) fillPlace(state.place); else if (state.land) fillLand(state.land); };
-const openCard = ({ place = null, land = null }, later) => {
+// Панель выезжает слева; то, что она закрыла бы, карта отодвигает вправо. На телефоне панель внизу, карта стоит на месте
+const SIDE = 360;
+const uncover = (x, y) => {
+  if (W <= 600) return false; const X = x < SIDE + 60 || x > W - 30 ? SIDE + (W - SIDE) * 0.3 : x, Y = y < 60 || y > H - 30 ? H / 2 : y;
+  if (X === x && Y === y) return false; fly(hold({ x: view.x + (x - X) / view.k, y: view.y + (y - Y) / view.k, k: view.k })); return true;
+};
+const openCard = ({ place = null, land = null }, later, at) => {
   if (state.place === place && state.land === land) return; state.place = place; state.land = land;
-  $("place").hidden = !place && !land; $("place").classList.toggle("land", !!land); $("placePic").hidden = !place; draw(); if (!place && !land) return;
+  const open = !!(place || land), moved = $("stage").classList.contains("side") !== open; $("stage").classList.toggle("side", open); draw();
+  if (place) at = [W / 2 + (((place.at[0] - view.x + 180) % 360 + 360) % 360 - 180) * view.k, H / 2 + (-merc(place.at[1]) - view.y) * view.k];
+  if (!(open && at && uncover(...at)) && moved) settle(300);
+  if (!open) return; $("place").classList.toggle("land", !!land); $("placePic").hidden = !place;
   $("place").setAttribute("aria-label", place ? "О месте" : "О стране");
   if (place) { $("placePic").src = `places/${place.id}.webp?v=${STAMP}`; $("placePic").alt = place.name + ", рисунок"; }
   if (land && !lives) livesJob ??= fetch(`lives.json?v=${STAMP}`).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(v => { lives = v; fillCard(); }).catch(e => { console.error(e); livesJob = null; });

@@ -38,7 +38,10 @@ h2 { margin: 0 0 6px; font-size: 15px; }
 #source { margin: 0; overflow-y: auto; font-size: 13px; color: #444; }
 #source a { color: inherit; }
 
-#place { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; width: 340px; max-height: calc(100% - 24px); overflow: hidden; border-radius: 14px; background: #fff; box-shadow: 0 4px 22px #0004; }
+#place { position: absolute; left: 0; top: 0; bottom: 0; display: flex; flex-direction: column; width: 360px; overflow: hidden; background: #fff; box-shadow: 0 0 22px #0004; transform: translateX(-110%); visibility: hidden; transition: transform .28s cubic-bezier(.2, .7, .3, 1), visibility 0s .28s; }
+.side #place { transform: none; visibility: visible; transition-delay: 0s; }
+#card, #legend { transition: left .28s cubic-bezier(.2, .7, .3, 1); }
+.side #card, .side #legend { left: 372px; }
 #placePic { display: block; flex: none; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; background: #e9dcc6; }
 #placeClose { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; background: #fff; }
 #placeText { overflow-y: auto; padding: 14px 18px 16px; }
@@ -94,9 +97,11 @@ h2 { margin: 0 0 6px; font-size: 15px; }
   #card { max-width: 215px; padding: 7px 12px 8px; }
   #card p { font-size: 13px; }
   h1 { font-size: 24px; }
-  #place { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 74%; }
+  #place { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 74%; border-radius: 14px; transform: translateY(110%); }
+  .side #card, .side #legend { left: 12px; }
   #placePic { aspect-ratio: 2 / 1; }
   #place.land { max-height: 52%; }
   #placeText .chips button { padding: 6px 11px; }
   #placeText { padding: 12px 16px 14px; }
 }
+@media (prefers-reduced-motion: reduce) { #place, #card, #legend { transition: none; } }
