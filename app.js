@@ -11,7 +11,7 @@ const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", 
 const VIEWS = { w: [640, 546, 1224, 800], k: [612, 652, 640, 472], v: [678, 579, 677, 498], e: [612, 605, 606, 420], a: [640, 640, 560, 520], f: [640, 640, 460, 520], n: [640, 640, 530, 520], s: [640, 640, 330, 520], o: [640, 640, 600, 520] };
 const SEAS = [["Тихий океан", -148, 33, 0], ["Тихий океан", 172, -12, 0], ["Атлантический океан", -38, 28, 0], ["Атлантический океан", -17, -30, 0], ["Индийский океан", 78, -22, 0], ["Чёрное море", 34.5, 43.2, 14], ["Каспийское море", 50.6, 41.6, 14], ["Средиземное море", 18, 34.8, 9], ["Красное море", 37.8, 21, 12], ["Аравийское море", 63, 16, 8], ["Бенгальский залив", 89, 14, 8], ["Балтийское море", 19.3, 57, 14], ["Северное море", 3, 56.5, 14], ["Карибское море", -75, 14.8, 8], ["Тасманово море", 161, -39, 6]];
 // Имена затопленной суши: с года, по год, с какого увеличения
-const SUNK = [["Берингия", 189, 70, -14400, -9051, 3], ["Берингия", 183, 70.6, -14400, -9051, 4], ["Доггерленд", 4.4, 55, -14400, -8301, 12], ["Доггерленд", 2.7, 54.9, -8300, -6051, 12]];
+const SUNK = [["Берингия", 189, 70, -14400, -9051, 3], ["Берингия", 183, 70.6, -14400, -9051, 4], ["Доггерленд", 4.4, 55, -14400, -8301, 12], ["Доггерленд", 2.7, 54.9, -8300, -6051, 12], ["Сунда", 107, 5.9, -14400, -11551, 4], ["Сунда", 110.9, -5, -14400, -10801, 6], ["Сунда", 108.7, -4.5, -14400, -8801, 6], ["Сахул", 138.4, -11.2, -14400, -10301, 4], ["Сахул", 138.2, -8.9, -10300, -8301, 7], ["Персидский залив", 53.3, 25.1, -14400, -8801, 14]];
 const STEPS = [-1000, -100, -10, -1, 1, 10, 100, 1000];
 const LAST = new Date().getFullYear(), RAD = Math.PI / 180;
 const K_MAX = 160;
@@ -107,7 +107,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820052, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820054, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -250,7 +250,7 @@ const shelfOf = year => SHELF.filter(q => q.name !== "-" && q.from <= year && ye
 const tides = new Map(), withShelf = (lands, fine) => { const sunk = shelfOf(state.year); if (!sunk.length) return lands; const id = fine + "|" + SHELF.indexOf(SHELF.find(q => q.land === sunk[0])) + "|" + sunk.length + "|" + SHELF.indexOf(SHELF.find(q => q.land === sunk[sunk.length - 1])); if (!tides.has(id)) { tides.set(id, [...lands, ...sunk]); if (tides.size > 40) tides.delete(tides.keys().next().value); } return tides.get(id); };
 const tide = () => { if (state.now) state.coast = withShelf(state.now, false); };
 // Вдали от нынешнего берега Сибири и Аляски стоянок не знают, там земля без людей; севернее Яны около 7000 года до н. э. жили охотники (стоянка Жохово)
-const lone = year => SHELF.filter(q => q.name === "-" && q.from <= year && year <= q.to).map(l => { const all = l.rings.map(r => r.map(([a, b]) => [a, -merc(b)])), rings = year < -7050 ? all : all.map(r => half(r, 0, 176, true)).filter(r => r.length > 2), at = [0, 1].map(i => rings.flat().map(p => p[i])); return { ...wildLand(EMPTY), raised: true, swap: true, empty: true, rings, path: pathOf(rings), box: [Math.min(...at[0]), Math.min(...at[1]), Math.max(...at[0]), Math.max(...at[1])] }; });
+const lone = year => SHELF.filter(q => q.name === "-" && q.from <= year && year <= q.to).map(l => { const all = l.rings.map(r => r.map(([a, b]) => [a, -merc(b)])), rings = year < -7050 || l.rings[0][0][1] < 50 ? all : all.map(r => half(r, 0, 176, true)).filter(r => r.length > 2), at = [0, 1].map(i => rings.flat().map(p => p[i])); return { ...wildLand(EMPTY), raised: true, swap: true, empty: true, rings, path: pathOf(rings), box: [Math.min(...at[0]), Math.min(...at[1]), Math.max(...at[0]), Math.max(...at[1])] }; });
 // SWAP: внутри рамки этот народ назван неверно: кусок его контура со скруглёнными углами отходит настоящему хозяину
 const swapped = (l, year) => TRIBES.SWAP.filter(q => q[0] === l.key && q[1] <= year && year <= q[2]).flatMap(q => {
   const key = q[4] === "-" ? EMPTY : q[4]; if (q[3] === "*") return [{ ...wildLand(key), raised: true, swap: true, empty: q[4] === "-", box: l.box, area: l.area, rings: l.rings, path: l.path }];
@@ -487,9 +487,9 @@ const landsNow = () => state.fine?.snap === state.shown && view.k >= 9 ? state.f
 // ---------- Рисунок ----------
 // Карта замкнута по кругу: за 169° з. д. начинается её следующий оборот. turnX — сдвиг оборота, с которым идёт работа сейчас
 let turnX = 0;
-// Мир на экране один. Пока Берингия была сушей, его края заходят друг на друга: справа видна и Аляска
-const rim = () => 180 + (state.year < -9050 ? 22 : 0.3), wrapX = x => ((x + 169) % 360 + 360) % 360 - 169, BAND = new Path2D(); BAND.rect(-169.15, -200, 360.3, 400);
-const turns = () => { const half = Math.min(W / 2 / view.k, rim()), a = Math.floor((view.x - half + 169) / 360), b = Math.floor((view.x + half + 169) / 360), m = Math.floor((view.x + 169) / 360); return Array.from({ length: b - a + 1 }, (_, i) => a + i).sort((p, q) => Math.abs(p - m) - Math.abs(q - m)).map(i => i * 360); };
+// Края у карты нет: на широком экране мир повторяется
+const wrapX = x => ((x + 169) % 360 + 360) % 360 - 169, BAND = new Path2D(); BAND.rect(-169.15, -200, 360.3, 400);
+const turns = () => { const half = W / 2 / view.k, a = Math.floor((view.x - half + 169) / 360), b = Math.floor((view.x + half + 169) / 360), m = Math.floor((view.x + 169) / 360); return Array.from({ length: b - a + 1 }, (_, i) => a + i).sort((p, q) => Math.abs(p - m) - Math.abs(q - m)).map(i => i * 360); };
 const inTurn = (s, fn) => { const was = turnX; turnX = s; try { return fn(); } finally { turnX = was; } };
 // Рисунок одного оборота не заходит на соседний
 const spin = (g, s, alone, fn) => inTurn(s, () => { if (alone && !s) return fn(); g.save(); g.translate(s, 0); if (!alone) g.clip(BAND); fn(); g.restore(); });
@@ -506,14 +506,14 @@ let lettering = 0;
 const labels = () => { lettering++; for (const _ of naming()); };
 const naming = function* () {
   trim(); const o = { out: [], taken: null, named: new Set() };
-  for (const s of turns()) { const it = names(o); while (!inTurn(s, () => it.next().done)) yield; }
+  for (const s of turns()) { o.named = new Set(); const it = names(o); while (!inTurn(s, () => it.next().done)) yield; }
   state.labels = o.out;
 };
 const names = function* (o) {
   const { out } = o, mine = new Set(), area = $("stage").getBoundingClientRect();
   // Названия не прячутся под кнопками и карточкой года
   const taken = o.taken ??= [$("card"), $("zoom"), ...$("legend").children].map(n => n.getBoundingClientRect()).filter(b => b.width).map(b => [b.left - area.left - 4, b.top - area.top - 4, b.width + 8, b.height + 8]);
-  const ends = [Math.max(6, W / 2 - rim() * view.k), Math.min(W - 6, W / 2 + rim() * view.k)], free = (x, y, w, h) => x > ends[0] && x + w < ends[1] && y > 4 && y + h < H - 4 && !taken.some(t => x < t[0] + t[2] && x + w > t[0] && y < t[1] + t[3] && y + h > t[1]);
+  const free = (x, y, w, h) => x > 6 && x + w < W - 6 && y > 4 && y + h < H - 4 && !taken.some(t => x < t[0] + t[2] && x + w > t[0] && y < t[1] + t[3] && y + h > t[1]);
   const put = q => { const [a, b] = toMap(q.x, q.y); out.push({ ...q, at: [a + turnX, b] }); };
   c.textBaseline = "middle";
   // Имя непризнанной республики: на самой широкой строке контура, если помещается
@@ -757,9 +757,10 @@ const render = () => {
   if (key && marked !== key) { size(top, shot.cv.width, shot.cv.height); within(shot, topG, mark); } marked = key;
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = SEA; c.fillRect(0, 0, canvas.width, canvas.height);
   const show = (dx, o, ...sheets) => { const z = view.k / o.view.k, still = z === 1 && o.view.x === view.x && o.view.y === view.y, x = still ? -px : ((o.view.x - view.x) * view.k + W / 2 - o.W / 2 * z) * dpr, y = still ? -py : ((o.view.y - view.y) * view.k + H / 2 - o.H / 2 * z) * dpr; for (const cv of sheets) c.drawImage(cv, x + dx * view.k * dpr, y, cv.width * z, cv.height * z); };
-  if (spareRoom(shot) < 0 && same(globe.data, data)) for (const s of turns()) show(s, globe, globe.cv);
+  // Рисунок шире целого мира: пока новый не готов, пустой край закрывает его же повтор
+  const near = 360 * Math.round((view.x - shot.view.x) / 360); if (shot.W / shot.view.k > 360) for (const s of [near - 360, near + 360, near]) show(s, shot, shot.cv);
+  else if (spareRoom(shot) < 0 && same(globe.data, data)) for (const s of turns()) show(s, globe, globe.cv);
   show(0, shot, ...(key ? [shot.cv, top] : [shot.cv]));
-  const side = (W / 2 - rim() * view.k) * dpr; if (side > 0) { c.fillStyle = SEA; c.fillRect(0, 0, side, canvas.height); c.fillRect(canvas.width - side, 0, side + 1, canvas.height); }
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
 };
 const paint = () => {
@@ -825,9 +826,9 @@ $("zoom").addEventListener("click", e => { const z = +e.target.dataset.z; if (z)
 // Что под указателем
 const point = (x, y) => {
   const [m, b] = toMap(x, y), a = wrapX(m), under = l => a >= l.box[0] && a <= l.box[2] && b >= l.box[1] && b <= l.box[3] && inUnion(l.rings, a, b);
-  let hit = Math.abs(m - view.x) > rim() ? undefined : landsNow().findLast(under) ?? ((state.coast ?? []).some(under) ? state.tribes.findLast(under) : undefined);
+  let hit = landsNow().findLast(under) ?? ((state.coast ?? []).some(under) ? state.tribes.findLast(under) : undefined);
   if (hit?.tribe && cut) { const who = cut.who(hit, a, b); if (who !== hit.key) hit = who ? state.tribes.find(l => l.key === who) : undefined; }
-  if (!hit && Math.abs(m - view.x) <= rim() && !landsNow().some(under) && shelfOf(state.year).some(under)) hit = { ...wildLand(EMPTY), empty: true };
+  if (!hit && !landsNow().some(under) && shelfOf(state.year).some(under)) hit = { ...wildLand(EMPTY), empty: true };
   const sunk = hit?.tribe && shelfOf(state.year).find(under), lost = sunk && !(state.now ?? []).some(under) ? sunk : null;
   const held = hit && heldNow().find(h => (!h.trim || h.owner === hit.key) && inside(h.rings, a, b));
   const own = hit && !hit.tribe ? hit.key : null; if (own !== state.hover) { state.hover = own; draw(); } // выделяются только государства, у народов одно описание
