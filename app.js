@@ -36,7 +36,7 @@ const snapOf = year => {
   if (id !== m) sources.set(id, m); return id;
 };
 
-const state = { region: "w", year: LAST, base: null, fine: null, shown: null, coast: null, coastFine: null, labels: [], hover: null, step: -10, tribes: [], wildBase: undefined, wildYear: undefined, wildWant: undefined };
+const state = { region: "w", year: LAST, base: null, fine: null, shown: null, coast: null, coastFine: null, labels: [], hover: null, place: null, land: null, step: -10, tribes: [], wildBase: undefined, wildYear: undefined, wildWant: undefined };
 const view = { x: 11, y: 0, k: 3 };
 const canvas = $("map"); let c = canvas.getContext("2d");
 let W = 0, H = 0;
@@ -107,7 +107,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820057, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820058, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -458,7 +458,7 @@ const wanted = () => snapOf(state.year);
 
 let turn = 0, loadTimer = 0;
 // Год границ виден, только когда он не совпадает с годом на экране
-const showBase = (snap, lands) => { state.base = lands; state.shown = snap; state.hover = null; $("tip").hidden = true; status(null); settle(); };
+const showBase = (snap, lands) => { state.base = lands; state.shown = snap; state.hover = null; $("tip").hidden = true; status(null); fillCard(); settle(); };
 const load = async () => {
   const mine = ++turn, snap = wanted(); clearTimeout(loadTimer); showTribes();
   if (state.shown === snap) return status(null);
@@ -639,10 +639,19 @@ const names = function* (o) {
     }
     if (done) { for (const [r, q] of own) held[r].push(q); named.add(l.key); mine.add(l.key); put(done); taken.push([done.x - done.w / 2 - 3, done.y - done.t / 2 - 2, done.w + 6, done.t + 4]); }
   }
+  // Места с карточкой видны при любом увеличении; без свободного места и на мелкой карте в телефоне остаётся одна точка
+  c.font = sans(13, 600);
+  for (const p of PLACES) {
+    if (state.year < p.from || state.year > p.to) continue;
+    const [x, y] = geo(...p.at); if (x < 0 || x > W || y < 0 || y > H) continue;
+    const w = c.measureText(p.name).width, side = view.k < 2.5 ? undefined : [x + 10, x - 10 - w].find(q => free(q, y - 9, w, 18));
+    taken.push([x - 8, y - 8, 16, 16]); if (side !== undefined) taken.push([side - 2, y - 9, w + 4, 18]);
+    put({ kind: "place", place: p, text: side === undefined ? "" : p.name, x, y, w, dx: (side ?? x) - x });
+  }
   if (view.k >= 9) {
     let left = Math.round(W * H / 22000); c.font = sans(12, 500);
     for (const [lon, lat, names] of CITIES) {
-      const name = names.findLast(n => n[0] <= state.year)?.[1]; if (!name || !left) continue;
+      const name = names.findLast(n => n[0] <= state.year)?.[1]; if (!name || !left || PLACES.some(p => p.name === name && state.year >= p.from && state.year <= p.to)) continue;
       const [x, y] = geo(lon, lat); if (!free(x - 4, y - 4, 8, 8)) continue;
       const w = c.measureText(name).width, side = [x + 6, x - 6 - w].find(q => free(q, y - 8, w, 16)); if (side === undefined) continue;
       left--; taken.push([side - 2, y - 8, w + 4, 16], [x - 5, y - 5, 10, 10]); put({ kind: "city", text: name, x, y, dx: side - x });
@@ -743,7 +752,7 @@ const scene = function* () {
 };
 // Обводка земли под указателем: на своём прозрачном листе, сама карта не перерисовывается
 const mark = () => {
-  const dpr = devicePixelRatio || 1, { k } = view, key = state.hover, rounds = turns();
+  const dpr = devicePixelRatio || 1, { k } = view, key = state.hover ?? state.land, rounds = turns();
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, c.canvas.width, c.canvas.height);
   c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (W / 2 - view.x * k), dpr * (H / 2 - view.y * k)); c.lineJoin = "round";
   for (const s of rounds) spin(c, s, rounds.length === 1, () => {
@@ -798,7 +807,7 @@ const render = () => {
     }
   }
   last = { x: view.x, y: view.y, at: now };
-  const key = state.hover && state.hover !== EMPTY ? state.hover : null;
+  const lit = state.hover ?? state.land, key = lit && lit !== EMPTY ? lit : null;
   if (key && marked !== key) { size(top, shot.cv.width, shot.cv.height); within(shot, topG, mark); } marked = key;
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = SEA; c.fillRect(0, 0, canvas.width, canvas.height);
   const show = (dx, o, ...sheets) => { const z = view.k / o.view.k, still = z === 1 && o.view.x === view.x && o.view.y === view.y, x = still ? -px : ((o.view.x - view.x) * view.k + W / 2 - o.W / 2 * z) * dpr, y = still ? -py : ((o.view.y - view.y) * view.k + H / 2 - o.H / 2 * z) * dpr; for (const cv of sheets) c.drawImage(cv, x + dx * view.k * dpr, y, cv.width * z, cv.height * z); };
@@ -816,6 +825,10 @@ const paint = () => {
     if (o.kind === "land") { c.font = letters(o, o.size); c.fillStyle = o.tribe ? (isCulture(o.key) ? "#614F36" : "#444444") : INK; o.lines.forEach((t, i) => c.fillText(t, x, y - o.t / 2 + o.size * 1.15 * (i + 0.5))); }
     else if (o.kind === "sea") { c.font = sans(13, 500); c.fillStyle = "#1D3A4B"; o.lines.forEach((t, i) => c.fillText(t, x, y + (i - (o.lines.length - 1) / 2) * 15)); }
     else if (o.kind === "lake" || o.kind === "peak") { c.font = "italic " + sans(12, 500); c.strokeStyle = o.kind === "lake" ? "#FFFFFF70" : "#FFFFFFA0"; c.lineWidth = 2.5; c.strokeText(o.text, x, y); c.fillStyle = o.kind === "lake" ? "#1F5A7A" : "#5B4636"; c.fillText(o.text, x, y); }
+    else if (o.kind === "place") {
+      const on = state.place === o.place; c.fillStyle = WHITE; c.beginPath(); c.arc(x, y, on ? 9 : 7, 0, 7); c.fill(); c.fillStyle = "#B3261E"; c.beginPath(); c.arc(x, y, on ? 6.5 : 4.8, 0, 7); c.fill();
+      c.textAlign = "left"; c.font = sans(13, 600); c.strokeStyle = "#FFFFFFD0"; c.lineWidth = 3; c.strokeText(o.text, x + o.dx, y + 0.5); c.fillStyle = INK; c.fillText(o.text, x + o.dx, y + 0.5);
+    }
     else if (o.kind === "city") {
       c.fillStyle = WHITE; c.beginPath(); c.arc(x, y, 3.4, 0, 7); c.fill(); c.fillStyle = INK; c.beginPath(); c.arc(x, y, 2.2, 0, 7); c.fill();
       c.textAlign = "left"; c.font = sans(12, 500); c.strokeStyle = "#FFFFFFB0"; c.lineWidth = 2.5; c.strokeText(o.text, x + o.dx, y + 0.5); c.fillStyle = "#333"; c.fillText(o.text, x + o.dx, y + 0.5);
@@ -864,13 +877,105 @@ canvas.addEventListener("pointermove", e => {
   if (other) { const d = q => Math.hypot(q[0] - other[0], q[1] - other[1]) || 1; return zoomAt((now[0] + other[0]) / 2, (now[1] + other[1]) / 2, d(now) / d(old)); }
   $("tip").hidden = true; view.x -= (now[0] - old[0]) / view.k; view.y -= (now[1] - old[1]) / view.k; hold(view); draw(); settle(160);
 });
-const lift = e => { if (!fingers.delete(e.pointerId)) return; if (!fingers.size) canvas.classList.remove("drag"); if (e.type === "pointerup" && moved < 5) point(e.offsetX, e.offsetY); };
+const lift = e => { if (!fingers.delete(e.pointerId)) return; if (!fingers.size) canvas.classList.remove("drag"); if (e.type === "pointerup" && moved < 5) { const p = placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 11 : view.k < 2.5 ? 8 : 16); const land = p ? null : stateAt(e.offsetX, e.offsetY); openCard({ place: p ?? null, land }); if (p || land) $("tip").hidden = true; else point(e.offsetX, e.offsetY); } };
 canvas.addEventListener("pointerup", lift); canvas.addEventListener("pointercancel", lift);
 canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { $("tip").hidden = true; if (state.hover) { state.hover = null; draw(); } } });
 canvas.addEventListener("dblclick", e => zoomAt(e.offsetX, e.offsetY, 1.8));
 $("zoom").addEventListener("click", e => { const z = +e.target.dataset.z; if (z) zoomAt(W / 2, H / 2, z); });
 // Что под указателем
+// Место под указателем: сама точка с запасом или её подпись
+const placeAt = (x, y, near) => {
+  let best = null, label = null;
+  for (const o of state.labels) {
+    if (o.kind !== "place") continue; const [a, b] = toScreen(...o.at), d = Math.hypot(x - a, y - b);
+    if (d <= near) { near = d; best = o.place; } else if (o.text && x >= a + o.dx - 3 && x <= a + o.dx + o.w + 3 && Math.abs(y - b) <= 10) label = o.place;
+  }
+  return best ?? label;
+};
+// Карточка справа (на телефоне снизу): место с рисунком или страна. Годы, площадь и соседи по времени посчитаны по самим картам (lives.json)
+let lives = null, livesJob = null;
+const make = (tag, text = "", more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
+const calledAt = (key, y) => RECENT.CALLED.find(q => q[0] === key && q[1] <= y && y <= q[2])?.[3] ?? key;
+const topLand = (a, b) => landsNow().findLast(l => a >= l.box[0] && a <= l.box[2] && b >= l.box[1] && b <= l.box[3] && inUnion(l.rings, a, b));
+// Границы на карте примерные, поэтому площадь с двумя-тремя значащими цифрами
+const km = n => { const f = (v, d) => v.toLocaleString("ru-RU", { maximumFractionDigits: d }); return "около " + (n >= 999500 ? f(n / 1e6, 1) + " млн км²" : n >= 1e4 ? f(Number((n / 1e3).toPrecision(2)), 0) + " тыс. км²" : f(Number(n.toPrecision(2)), n < 10 ? 1 : 0) + " км²"); };
+// До 1793 года карты стоят не на каждый год, поэтому годы округлены. Дальше карта показывает конец года: чего нет в декабре 1991-го, кончилось в 1991-м
+const tens = y => y >= 1793 ? y : Math.round(y / 10) * 10 || 1;
+const spanOf = ([from, to]) => {
+  const a = tens(from), b = to >= LAST ? null : to >= 1793 && to <= 2001 ? to + 1 : tens(to), about = from < 1793 ? "около " : "", era = y => y < 0 ? " до н. э." : "";
+  if (from === STATES) return "раньше " + -from + " до н. э." + (b === null ? " и до наших дней" : b < 0 ? ", до " + -b + " до н. э." : ", до " + b + " года");
+  if (b === null) return "с " + (about ? "примерно " : "") + Math.abs(a) + (a < 0 ? " до н. э." : " года") + " до наших дней";
+  if (a === b) return about + Math.abs(a) + (a < 0 ? " до н. э." : " года".replace("года", about ? "года" : "год"));
+  return (a < 0) === (b < 0) ? about + Math.abs(a) + "–" + Math.abs(b) + era(a) : about + -a + " до н. э. – " + b + " н. э.";
+};
+const far = (r, y) => y < r[0] ? r[0] - y : y > r[1] ? y - r[1] : 0;
+const runAt = (key, y) => lives?.[key]?.reduce((a, b) => far(b, y) < far(a, y) ? b : a);
+const goLand = (key, y) => { const r = runAt(key, y); openCard({ land: key }, true); setYear(r ? Math.max(r[0], Math.min(r[1], y)) : y); };
+const chips = (list, y) => { const box = make("dd", "", { className: "chips" }); for (const [key] of list) box.append(make("button", calledAt(key, y), { type: "button", onclick: () => goLand(key, y) })); return box; };
+const yearBeside = (y, by) => fromLine(toLine(y) + by);
+// Площадь по годам: ступени, как менялась карта. Нажатие ведёт в этот год
+const areaChart = (run, colour) => {
+  const [from, to, pts] = run, w = 300, h = 54, x0 = toLine(from), wide = Math.max(1, toLine(to) - x0), max = Math.max(...pts.filter((_, i) => i % 2)), X = y => (toLine(y) - x0) / wide * w, Y = s => h - s / max * (h - 6);
+  let d = `M0 ${h}`; for (let i = 0; i < pts.length; i += 2) d += `V${Y(pts[i + 1]).toFixed(1)}H${(i + 2 < pts.length ? X(pts[i + 2]) : w).toFixed(1)}`;
+  const box = make("div", "", { className: "area", title: "Площадь по годам" }), on = state.year >= from && state.year <= to;
+  box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" width="100%" height="${h}" role="img" aria-label="Площадь по годам"><path d="${d}V${h}Z" fill="${colour}"/>${on ? `<path d="M${X(state.year).toFixed(1)} 0V${h}" stroke="#111" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ""}</svg>`;
+  box.onclick = e => { const b = box.getBoundingClientRect(); setYear(fromLine(Math.round(x0 + (e.clientX - b.left) / b.width * wide))); }; return box;
+};
+const fillPlace = p => {
+  const facts = make("dl"), credit = make("p", "Рисунок примерный, не фотография. Источник: ", { className: "credit" }), owner = state.base && topLand(p.at[0], -merc(p.at[1]));
+  for (const [name, value] of p.facts) facts.append(make("dt", name), make("dd", value));
+  if (owner) { const dd = make("dd", "", { className: "chips" }); dd.append(make("button", called(owner.key), { type: "button", onclick: () => openCard({ land: owner.key }) })); facts.append(make("dt", "Чья земля"), dd); }
+  credit.append(make("a", p.source[0], { href: p.source[1], target: "_blank", rel: "noopener" }));
+  $("placeText").replaceChildren(make("h2", p.name), make("p", `${p.kind}, ${p.years}`, { className: "when" }), make("p", p.text), facts, credit);
+};
+const fillLand = key => {
+  const now = landsNow().find(l => l.key === key), run = runAt(key, state.year), facts = make("dl"), parts = [make("h2", calledAt(key, state.year))];
+  const row = (name, dd) => facts.append(make("dt", name), typeof dd === "string" ? make("dd", dd) : dd);
+  if (run) parts.push(make("p", "На карте " + spanOf(run), { className: "when" })); else if (!lives) parts.push(make("p", "Загружаю…", { className: "when" }));
+  const note = now && (RECENT.STATUS[key]?.find(q => q[0] <= state.year && state.year <= q[1])?.[2] ?? now.note ?? RECENT.REALMS.findLast(q => q[0] === key && q[1] <= state.year + 3 && state.shown <= q[2])?.[3]);
+  if (note) parts.push(make("p", note + (/[.!?…]$/.test(note) ? "" : ".")));
+  if (now) row("Площадь", km(now.area)); else if (run && far(run, state.year)) parts.push(make("p", `В этом году (${fmt(state.year)}) страны на карте нет.`));
+  if (run) {
+    let best = 0; for (let i = 2; i < run[2].length; i += 2) if (run[2][i + 1] > run[2][best + 1]) best = i;
+    const top = run[2][best + 1], y = run[2][best];
+    if (run[2].length > 2) {
+      parts.push(areaChart(run, hueOf(key)));
+      if (!now || top > now.area * 1.02) { const dd = make("dd", "", { className: "chips" }); dd.append(make("button", `${km(top)}, ${y < 1793 ? "около " + Math.abs(tens(y)) + (y < 0 ? " до н. э." : " года") : y + " год"}`, { type: "button", onclick: () => setYear(y) })); row("На пике", dd); }
+    }
+  }
+  if (now) {
+    // На Кавказе городов отмечено больше, чем в других краях; у большой страны они идут после остальных
+    const small = ([lon, lat]) => lon > 38 && lon < 50 && lat > 38 && lat < 46;
+    const live = p => p.from <= state.year && state.year <= p.to, mine = (lon, lat) => topLand(lon < -169 ? lon + 360 : lon, -merc(lat))?.key === key;
+    const spots = PLACES.filter(p => live(p) && mine(...p.at)), towns = CITIES.map(([lon, lat, names]) => [lon, lat, names.findLast(n => n[0] <= state.year)?.[1]]).filter(([lon, lat, name]) => name && !spots.some(p => p.name === name) && mine(lon, lat)).sort((a, b) => small(a) - small(b)).map(q => q[2]);
+    if (towns.length) row("Города", towns.slice(0, 8).join(", ") + (towns.length > 8 ? " и другие" : ""));
+    if (spots.length) { const dd = make("dd", "", { className: "chips" }); for (const p of spots) dd.append(make("button", p.name, { type: "button", onclick: () => openCard({ place: p }) })); row("Места", dd); }
+  }
+  if (run?.[3].length) row("До неё", chips(run[3], yearBeside(run[0], -1)));
+  if (run?.[4].length && run[1] < LAST) row("После", chips(run[4], yearBeside(run[1], 1)));
+  const more = lives?.[key]?.filter(r => r !== run) ?? [];
+  if (more.length) { const dd = make("dd", "", { className: "chips" }); for (const r of more.slice(0, 6)) dd.append(make("button", spanOf(r), { type: "button", onclick: () => setYear(far(r, state.year) ? (state.year < r[0] ? r[0] : r[1]) : state.year) })); row("Ещё на карте", dd); }
+  $("placeText").replaceChildren(...parts, facts);
+};
+const fillCard = () => { if (state.place) fillPlace(state.place); else if (state.land) fillLand(state.land); };
+const openCard = ({ place = null, land = null }, later) => {
+  if (state.place === place && state.land === land) return; state.place = place; state.land = land;
+  $("place").hidden = !place && !land; $("place").classList.toggle("land", !!land); $("placePic").hidden = !place; draw(); if (!place && !land) return;
+  $("place").setAttribute("aria-label", place ? "О месте" : "О стране");
+  if (place) { $("placePic").src = `places/${place.id}.webp?v=${STAMP}`; $("placePic").alt = place.name + ", рисунок"; }
+  if (land && !lives) livesJob ??= fetch(`lives.json?v=${STAMP}`).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(v => { lives = v; fillCard(); }).catch(e => { console.error(e); livesJob = null; });
+  if (!later) fillCard(); $("placeText").scrollTop = 0;
+};
+const openPlace = p => openCard({ place: p });
+// Государство под указателем; занятые земли и племена остаются с подсказкой
+const stateAt = (x, y) => { const [m, b] = toMap(x, y), a = wrapX(m); if (wetAt(a, b)) return null; const hit = topLand(a, b); return hit && !heldNow().some(h => (!h.trim || h.owner === hit.key) && inside(h.rings, a, b)) ? hit.key : null; };
 const point = (x, y) => {
+  const spot = placeAt(x, y, 11); canvas.style.cursor = spot ? "pointer" : "";
+  if (spot) {
+    if (state.hover) { state.hover = null; draw(); }
+    const tip = $("tip"), name = document.createElement("b"), more = document.createElement("span"); name.textContent = spot.name; more.textContent = `${spot.kind}, ${spot.years}`; tip.replaceChildren(name, more); tip.hidden = false;
+    tip.style.transform = `translate(${Math.max(6, x + 16 + tip.offsetWidth > W ? x - 12 - tip.offsetWidth : x + 16)}px, ${Math.max(6, y + 16 + tip.offsetHeight > H ? y - 12 - tip.offsetHeight : y + 16)}px)`; return;
+  }
   const [m, b] = toMap(x, y), a = wrapX(m), under = l => a >= l.box[0] && a <= l.box[2] && b >= l.box[1] && b <= l.box[3] && inUnion(l.rings, a, b);
   let hit = landsNow().findLast(under) ?? ((state.coast ?? []).some(under) ? state.tribes.findLast(under) : undefined);
   if (hit?.tribe && cut) { const who = cut.who(hit, a, b); if (who !== hit.key) hit = who ? state.tribes.find(l => l.key === who) : undefined; }
@@ -886,7 +991,7 @@ const point = (x, y) => {
   const own = hit && !hit.tribe ? hit.key : null; if (own !== state.hover) { state.hover = own; draw(); } // выделяются только государства, у народов одно описание
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
   const name = document.createElement("b"), more = document.createElement("span"); name.textContent = held ? held.name ?? held.owner : hit.tribe ? shown(hit.key) ?? hit.key : called(hit.key);
-  more.textContent = (hit.area ? Math.round(hit.area).toLocaleString("ru-RU") + " км²" : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
+  more.textContent = (hit.area ? km(hit.area) : "") + (hit.known ? "" : (hit.area ? ". " : "") + "Русского названия нет, показано имя из источника"); tip.replaceChildren(name, more);
   if (hit.tribe) more.textContent = hit.empty ? "Земля ещё не заселена или заселяется лишь на время" : (kin.has(hit.key) && kin.get(hit.key).name !== hit.key ? kin.get(hit.key).name + ". " : "") + (isCulture(hit.key) ? "Археологическая культура" : hit.key === "Предки балтов" ? "Так считают по находкам и балтским названиям рек" : TRIBES.ABOUT.find(q => q[0] === hit.key && q[1] <= state.year && state.year <= q[2])?.[3] ?? (shown(hit.key) ? "Много отдельных племён" : kinds.get(hit.key) ?? "Народ"));
   if (lost) { if (hit.empty) name.textContent = lost.name; more.textContent = (hit.empty ? "" : more.textContent + ". ") + "Суша, которую потом затопило море"; }
   const claim = hit.tribe && !hit.empty && claims().find(([, , who, q]) => a >= q[0] && a <= q[2] && b >= -merc(q[3]) && b <= -merc(q[1]) && state.coast?.some(l => l.key === who && under(l)));
@@ -910,7 +1015,7 @@ const tell = () => {
   canvas.setAttribute("aria-label", `Карта мира, ${fmt(state.year)}`);
   try { history.replaceState(null, "", `#${state.region}${state.year}`); } catch {}
 };
-const setYear = y => { state.year = clampYear(y); tell(); const before = state.shown; load(); if (state.shown === before) { labels(); fresh(); } };
+const setYear = y => { state.year = clampYear(y); if (state.place && (state.year < state.place.from || state.year > state.place.to)) openPlace(null); tell(); fillCard(); const before = state.shown; load(); if (state.shown === before) { labels(); fresh(); } };
 const setRegion = r => { state.region = r; tell(); fly(homeOf(r)); };
 const step = by => { state.step = by; setYear(fromLine(Math.max(toLine(FIRST), Math.min(LAST, toLine(state.year) + by)))); };
 
@@ -928,7 +1033,8 @@ $("want").addEventListener("focus", () => $("want").select());
 const panel = id => { for (const b of document.querySelectorAll("[data-panel]")) { const on = b.dataset.panel === id && $(id).hidden; b.setAttribute("aria-expanded", on); $(b.dataset.panel).hidden = !on; } tell(); };
 $("bar").addEventListener("click", e => { const id = e.target.dataset.panel; if (id) panel(id); });
 canvas.addEventListener("pointerdown", () => panel(null));
-addEventListener("keydown", e => { if (e.key === "Escape") panel(null); });
+addEventListener("keydown", e => { if (e.key === "Escape") { panel(null); openPlace(null); } });
+$("placeClose").onclick = () => openPlace(null);
 $("status").lastElementChild.onclick = () => { load(); if (!state.coast) loadCoast(); };
 addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
