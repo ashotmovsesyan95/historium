@@ -107,7 +107,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820056, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820057, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -503,8 +503,11 @@ const watersNow = () => {
 const wetAt = (a, b) => watersNow().findLast(q => a >= q.box[0] && a <= q.box[2] && b >= q.box[1] && b <= q.box[3] && inUnion(q.flat, a, b));
 const RIVERS = [1, 2, 3, 4, 5].map(rank => { const p = new Path2D(); for (const [n, line] of WATER.RIVERS) if (n === rank) line.forEach(([a, b], i) => p[i ? "lineTo" : "moveTo"](a < -169 ? a + 360 : a, -merc(b))); return p; });
 // Ледник Северной Америки и Скандинавии: рек под ним не видно
-const NORTH = [[[4, -merc(57.5)], [11, -merc(56)], [22, -merc(57.5)], [30, -merc(58.9)], [38.5, -merc(60)], [42, -merc(63)], [42, -merc(68.5)], [32, -merc(72)], [16, -merc(71)], [4, -merc(63)]]], sheets = new Map();
-const bareOf = () => { const ice = [...iceNow().map(l => l.path), ...(state.year < -8500 ? [sheets.get("n") ?? sheets.set("n", pathOf(NORTH)).get("n")] : [])]; return ice.map(p => { if (!sheets.has(p)) { const q = new Path2D(); q.rect(-200, -200, 420, 400); q.addPath(p); sheets.set(p, q); } return sheets.get(p); }); };
+const NORTH = [[[4, -merc(57.5)], [11, -merc(56)], [22, -merc(57.5)], [30, -merc(58.9)], [38.5, -merc(60)], [42, -merc(63)], [42, -merc(68.5)], [32, -merc(72)], [16, -merc(71)], [4, -merc(63)]]],
+  SALPA = [[[4, 58.7], [11, 58.6], [18, 59.2], [22.9, 59.9], [25.7, 61], [28.2, 61.1], [30, 62.6], [31, 65], [33, 67.5], [30, 70], [16, 71], [4, 63]].map(([a, b]) => [a, -merc(b)])],
+  LAST_ICE = [[[6, 60.5], [13, 60.5], [18, 61], [22, 62], [26, 64], [28, 66.5], [24, 69.5], [16, 69.5], [6, 62.5]].map(([a, b]) => [a, -merc(b)])],
+  northOf = y => y < -12000 ? NORTH : y < -9650 ? SALPA : y < -8500 ? LAST_ICE : null, sheets = new Map();
+const bareOf = () => { const ice = [...iceNow().map(l => l.path), ...[northOf(state.year)].filter(Boolean).map(n => sheets.get(n) ?? sheets.set(n, pathOf(n)).get(n))]; return ice.map(p => { if (!sheets.has(p)) { const q = new Path2D(); q.rect(-200, -200, 420, 400); q.addPath(p); sheets.set(p, q); } return sheets.get(p); }); };
 const bedsNow = () => WATER.BEDS.filter(q => q.from <= state.year && state.year <= q.to).map(q => { if (!q.path) { q.path = new Path2D(); q.line.forEach(([a, b], i) => q.path[i ? "lineTo" : "moveTo"](a, -merc(b))); } return q; });
 // Подпись озера стоит на самой широкой полосе воды
 const heart = q => { if (!q.heart) { let best = [-1]; const [x0, y0, x1, y1] = q.box, n = 40; for (let j = 1; j < 12; j++) { const y = y0 + (y1 - y0) * j / 12; let run = 0; for (let i = 0; i <= n + 1; i++) { const x = x0 + (x1 - x0) * i / n; if (i <= n && inUnion(q.flat, x, y)) run++; else { if (run - Math.abs(j - 6) * 0.2 > best[0]) best = [run - Math.abs(j - 6) * 0.2, x - (x1 - x0) / n * (run + 1) / 2, y, run / n * (x1 - x0)]; run = 0; } } } q.heart = best; } return q.heart; };
@@ -662,7 +665,7 @@ const names = function* (o) {
   }
   // Озёра, реки и горы подписаны там, где осталось место
   const write = (kind, name, x, y, dy = 0) => { const w = c.measureText(name).width; if (!free(x - w / 2 - 3, y + dy - 8, w + 6, 16)) return; taken.push([x - w / 2 - 3, y + dy - 8, w + 6, 16]); put({ kind, text: name, x, y: y + dy }); };
-  const ice = iceNow(), buried = (lon, lat) => ice.some(l => inUnion(l.rings, lon, -merc(lat))) || state.year < -8500 && inUnion(NORTH, lon, -merc(lat));
+  const ice = iceNow(), buried = (lon, lat) => ice.some(l => inUnion(l.rings, lon, -merc(lat))) || inUnion(northOf(state.year) ?? [], lon, -merc(lat));
   c.font = "italic " + sans(12, 500);
   for (const q of watersNow()) if ((q.kind === "lake" || q.kind === "melt") && seen(q)) { const [x0, y0] = toScreen(q.box[0], q.box[1]), [x1, y1] = toScreen(q.box[2], q.box[3]); if (Math.max(x1 - x0, y1 - y0) > 34 && x1 - x0 > c.measureText(q.name).width * 0.4) write("lake", q.name, ...(q.kind === "melt" ? toScreen(heart(q)[1], heart(q)[2]) : [(x0 + x1) / 2, (y0 + y1) / 2])); }
   for (const [name, lon, lat, from] of WATER.PEAKS) if (view.k >= from && !wetAt(lon, -merc(lat))) write("peak", name, ...geo(lon, lat));
