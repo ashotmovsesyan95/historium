@@ -11,7 +11,7 @@ const HUES = ["#B9A5D6", "#EBC26B", "#8FC5A0", "#8DB4E2", "#EDA39B", "#7CC6C8", 
 const VIEWS = { w: [640, 546, 1224, 800], k: [612, 652, 640, 472], v: [678, 579, 677, 498], e: [612, 605, 606, 420], a: [640, 640, 560, 520], f: [640, 640, 460, 520], n: [640, 640, 530, 520], s: [640, 640, 330, 520], o: [640, 640, 600, 520] };
 const SEAS = [["Тихий океан", -148, 33, 0], ["Тихий океан", 172, -12, 0], ["Атлантический океан", -38, 28, 0], ["Атлантический океан", -17, -30, 0], ["Индийский океан", 78, -22, 0], ["Чёрное море", 34.5, 43.2, 14], ["Каспийское море", 50.6, 41.6, 14], ["Средиземное море", 18, 34.8, 9], ["Красное море", 37.8, 21, 12], ["Аравийское море", 63, 16, 8], ["Бенгальский залив", 89, 14, 8], ["Балтийское море", 19.3, 57, 14], ["Северное море", 3, 56.5, 14], ["Карибское море", -75, 14.8, 8], ["Тасманово море", 161, -39, 6], ["Жёлтое море", 123.4, 35.6, 14]];
 // Имена затопленной суши: с года, по год, с какого увеличения
-const SUNK = [["Берингия", 189, 70, -14400, -9051, 3], ["Берингия", 183, 70.6, -14400, -9051, 4], ["Доггерленд", 4.4, 55, -14400, -8301, 12], ["Доггерленд", 2.7, 54.9, -8300, -6051, 12], ["Сунда", 107, 5.9, -14400, -11551, 4], ["Сунда", 110.9, -5, -14400, -10801, 6], ["Сунда", 108.7, -4.5, -14400, -8801, 6], ["Сахул", 138.4, -11.2, -14400, -10301, 4], ["Сахул", 138.2, -8.9, -10300, -8301, 7], ["Персидский залив", 53.3, 25.1, -14400, -8801, 14], ["Равнина Жёлтого моря", 123, 34, -14400, -11801, 20], ["Адриатическая равнина", 13.6, 44.3, -14400, -11301, 24]];
+const SUNK = [["Берингия", 189, 70, -14400, -9051, 3], ["Берингия", 183, 70.6, -14400, -9051, 4], ["Доггерленд", 4.4, 55, -14400, -8301, 12], ["Доггерленд", 2.7, 54.9, -8300, -6051, 12], ["Сунда", 107, 5.9, -14400, -11551, 4], ["Сунда", 110.9, -5, -14400, -10801, 6], ["Сунда", 108.7, -4.5, -14400, -8801, 6], ["Сахул", 138.4, -11.2, -14400, -10301, 4], ["Сахул", 138.2, -8.9, -10300, -8301, 7], ["Персидский залив", 53.3, 25.1, -14400, -8801, 14], ["Равнина Жёлтого моря", 123, 34, -14400, -11801, 20], ["Адриатическая равнина", 13.6, 44.3, -14400, -11301, 24], ["Шельф Чёрного моря", 31.1, 45.75, -14400, -7851, 30]];
 const STEPS = [-1000, -100, -10, -1, 1, 10, 100, 1000];
 const LAST = new Date().getFullYear(), RAD = Math.PI / 180;
 const K_MAX = 160;
@@ -107,7 +107,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820055, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820056, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -472,7 +472,7 @@ const load = async () => {
 };
 // Карта для следующего нажатия той же кнопки
 const ahead = () => { const next = clampYear(fromLine(toLine(state.year) + state.step)); fetchLands(snapOf(next)).catch(() => {}); };
-const loadCoast = () => fetchLands(2024).then(l => { state.now = l; tide(); state.wildWant = undefined; showTribes(); labels(); draw(); if (!relief.src) relief.src = `maps/relief.webp?v=${STAMP}`; }).catch(() => {});
+const loadCoast = () => fetchLands(2024).then(l => { state.now = l; tide(); state.wildWant = undefined; showTribes(); labels(); draw(); if (!relief.src) { relief.src = `maps/relief.webp?v=${STAMP}`; seabed.src = `maps/relief-sea.webp?v=${STAMP}`; } }).catch(() => {});
 
 // Подробные границы: файл один на весь мир, нужен только при увеличении
 const detail = async () => {
@@ -497,22 +497,32 @@ const shaped = q => { if (!q.path) { const rings = flat(q.rings), all = rings.fl
 let waters = null;
 const watersNow = () => {
   if (waters?.year === state.year) return waters.list; const ice = iceNow();
-  const list = WATER.LAKES.filter(q => q.from <= state.year && state.year <= q.to).map(shaped).filter(q => { const x = (q.box[0] + q.box[2]) / 2, y = (q.box[1] + q.box[3]) / 2; return !ice.some(l => inUnion(l.rings, x, y)); });
+  const list = WATER.LAKES.filter(q => q.from <= state.year && state.year <= q.to).map(shaped).filter(q => { const x = (q.box[0] + q.box[2]) / 2, y = (q.box[1] + q.box[3]) / 2; return q.kind === "melt" || !ice.some(l => inUnion(l.rings, x, y)); });
   waters = { year: state.year, list }; return list;
 };
 const wetAt = (a, b) => watersNow().findLast(q => a >= q.box[0] && a <= q.box[2] && b >= q.box[1] && b <= q.box[3] && inUnion(q.flat, a, b));
 const RIVERS = [1, 2, 3, 4, 5].map(rank => { const p = new Path2D(); for (const [n, line] of WATER.RIVERS) if (n === rank) line.forEach(([a, b], i) => p[i ? "lineTo" : "moveTo"](a < -169 ? a + 360 : a, -merc(b))); return p; });
-// Ледник Северной Америки и Скандинавии: рек и гор под ним не видно
-const NORTH = [[[4, -merc(57.5)], [11, -merc(56)], [22, -merc(57.5)], [33, -merc(61)], [38, -merc(66)], [42, -merc(68.5)], [32, -merc(72)], [16, -merc(71)], [4, -merc(63)]]], sheets = new Map();
+// Ледник Северной Америки и Скандинавии: рек под ним не видно
+const NORTH = [[[4, -merc(57.5)], [11, -merc(56)], [22, -merc(57.5)], [30, -merc(58.9)], [38.5, -merc(60)], [42, -merc(63)], [42, -merc(68.5)], [32, -merc(72)], [16, -merc(71)], [4, -merc(63)]]], sheets = new Map();
 const bareOf = () => { const ice = [...iceNow().map(l => l.path), ...(state.year < -8500 ? [sheets.get("n") ?? sheets.set("n", pathOf(NORTH)).get("n")] : [])]; return ice.map(p => { if (!sheets.has(p)) { const q = new Path2D(); q.rect(-200, -200, 420, 400); q.addPath(p); sheets.set(p, q); } return sheets.get(p); }); };
-const relief = new Image(); let hills = 0; relief.onload = () => { hills = 1; fresh(); };
+const bedsNow = () => WATER.BEDS.filter(q => q.from <= state.year && state.year <= q.to).map(q => { if (!q.path) { q.path = new Path2D(); q.line.forEach(([a, b], i) => q.path[i ? "lineTo" : "moveTo"](a, -merc(b))); } return q; });
+// Подпись озера стоит на самой широкой полосе воды
+const heart = q => { if (!q.heart) { let best = [-1]; const [x0, y0, x1, y1] = q.box, n = 40; for (let j = 1; j < 12; j++) { const y = y0 + (y1 - y0) * j / 12; let run = 0; for (let i = 0; i <= n + 1; i++) { const x = x0 + (x1 - x0) * i / n; if (i <= n && inUnion(q.flat, x, y)) run++; else { if (run - Math.abs(j - 6) * 0.2 > best[0]) best = [run - Math.abs(j - 6) * 0.2, x - (x1 - x0) / n * (run + 1) / 2, y, run / n * (x1 - x0)]; run = 0; } } } q.heart = best; } return q.heart; };
+const relief = new Image(), seabed = new Image(); let hills = 0; relief.onload = () => { hills |= 1; fresh(); }; seabed.onload = () => { hills |= 2; fresh(); };
+// У суши, которую потом затопило море, рельеф свой: он виден, пока её не залило
+let shelfClip = null; const dryBed = () => { const key = shelfOf(state.year).map(l => l.path), same = shelfClip && shelfClip.key.length === key.length && key.every((p, i) => p === shelfClip.key[i]); if (!same) { const path = new Path2D(); key.forEach(p => path.addPath(p)); shelfClip = { key, path }; } return shelfClip.path; };
 // Рельеф ложится дважды: на земли народов до стран и поверх всего, поэтому под странами он вдвое бледнее
-const slopes = (g, k) => { if (!hills) return; g.globalAlpha = (k < 25 ? 0.32 : Math.max(0.16, 0.32 - (k - 25) / 300)); g.drawImage(relief, -169, -139.5866, 360, 211.111); g.globalAlpha = 1; };
-const bareSlopes = (g, k) => { if (!hills) return; g.save(); for (const p of bareOf()) g.clip(p, "evenodd"); slopes(g, k); g.restore(); };
+const slopes = (g, k, more = 1) => {
+  const alpha = more * (k < 25 ? 0.32 : Math.max(0.16, 0.32 - (k - 25) / 300)), lay = im => { g.globalAlpha = alpha; g.drawImage(im, -169, -139.5866, 360, 211.111); g.globalAlpha = 1; };
+  if (hills & 1) lay(relief);
+  if (hills & 2 && state.year < -5050) { g.save(); g.clip(dryBed()); lay(seabed); g.restore(); }
+};
+// В древности стран нет и земля почти белая: рельеф там заметнее
+const bareSlopes = (g, k) => slopes(g, k, 1 + 1.1 * Math.min(1, Math.max(0, (-3000 - state.year) / 3000)));
 const nature = (g, k) => {
-  g.save(); for (const p of bareOf()) g.clip(p, "evenodd");
-  slopes(g, k);
+  slopes(g, k); g.save(); for (const p of bareOf()) g.clip(p, "evenodd");
   g.lineCap = "round"; g.strokeStyle = "#93B3C7"; RIVERS.forEach((p, i) => { if (k < [0, 5, 9, 14, 20][i]) return; g.lineWidth = Math.max(0.6, (k < 9 ? 1.1 : k < 30 ? 1.6 : 2.2) - i * 0.25) / k; g.stroke(p); });
+  for (const q of bedsNow()) if (k >= [0, 5, 9, 14, 20][q.rank - 1]) { g.lineWidth = Math.max(0.6, (k < 9 ? 1.1 : k < 30 ? 1.6 : 2.2) - (q.rank - 1) * 0.25) / k; g.stroke(q.path); }
   g.restore();
 };
 const inTurn = (s, fn) => { const was = turnX; turnX = s; try { return fn(); } finally { turnX = was; } };
@@ -654,9 +664,9 @@ const names = function* (o) {
   const write = (kind, name, x, y, dy = 0) => { const w = c.measureText(name).width; if (!free(x - w / 2 - 3, y + dy - 8, w + 6, 16)) return; taken.push([x - w / 2 - 3, y + dy - 8, w + 6, 16]); put({ kind, text: name, x, y: y + dy }); };
   const ice = iceNow(), buried = (lon, lat) => ice.some(l => inUnion(l.rings, lon, -merc(lat))) || state.year < -8500 && inUnion(NORTH, lon, -merc(lat));
   c.font = "italic " + sans(12, 500);
-  for (const q of watersNow()) if (q.kind === "lake" && seen(q)) { const [x0, y0] = toScreen(q.box[0], q.box[1]), [x1, y1] = toScreen(q.box[2], q.box[3]); if (Math.max(x1 - x0, y1 - y0) > 34 && x1 - x0 > c.measureText(q.name).width * 0.4) write("lake", q.name, (x0 + x1) / 2, (y0 + y1) / 2); }
-  for (const [name, lon, lat, from] of WATER.PEAKS) if (view.k >= from && !buried(lon, lat)) write("peak", name, ...geo(lon, lat));
-  for (const [name, lon, lat, from] of WATER.STREAMS) if (view.k >= from && !buried(lon, lat) && !wetAt(lon, -merc(lat))) write("lake", name, ...geo(lon, lat), 9);
+  for (const q of watersNow()) if ((q.kind === "lake" || q.kind === "melt") && seen(q)) { const [x0, y0] = toScreen(q.box[0], q.box[1]), [x1, y1] = toScreen(q.box[2], q.box[3]); if (Math.max(x1 - x0, y1 - y0) > 34 && x1 - x0 > c.measureText(q.name).width * 0.4) write("lake", q.name, ...(q.kind === "melt" ? toScreen(heart(q)[1], heart(q)[2]) : [(x0 + x1) / 2, (y0 + y1) / 2])); }
+  for (const [name, lon, lat, from] of WATER.PEAKS) if (view.k >= from && !wetAt(lon, -merc(lat))) write("peak", name, ...geo(lon, lat));
+  for (const [name, lon, lat, from, since = -Infinity, until = Infinity] of WATER.STREAMS) if (view.k >= from && since <= state.year && state.year <= until && !buried(lon, lat) && !wetAt(lon, -merc(lat))) write("lake", name, ...geo(lon, lat), 9);
 };
 
 const isToday = () => state.year === LAST;
@@ -726,7 +736,7 @@ const scene = function* () {
   for (const h of heldNow()) { for (const s of rounds) at(c, s, () => { c.save(); c.clip(h.path); for (const l of new Set(near)) if (l.key === h.owner || l.key === h.by) c.stroke(l.edge ?? l.path); c.restore(); }); yield 1500; }
   if (!coast.length && !lands.length) return;
   for (const s of rounds) { at(c, s, () => nature(c, k)); yield 4000; }
-  for (const [s, q] of pick(watersNow())) { if ((q.box[2] - q.box[0]) * k < 2) continue; at(c, s, () => { c.fillStyle = q.kind === "dry" ? "#F0EADB" : SEA; c.fill(q.path); c.strokeStyle = q.kind === "sea" ? WHITE : q.kind === "dry" ? "#F0EADB" : "#93B3C7"; c.lineWidth = (q.kind === "sea" ? 1.4 : 0.7) / k; c.stroke(q.path); }); yield weigh(q); }
+  for (const [s, q] of pick(watersNow())) { if ((q.box[2] - q.box[0]) * k < 2) continue; at(c, s, () => { c.fillStyle = q.kind === "dry" ? "#F0EADB" : SEA; c.fill(q.path); c.strokeStyle = q.kind === "sea" ? WHITE : q.kind === "dry" ? "#F0EADB" : "#93B3C7"; c.lineWidth = (q.kind === "sea" ? (k < 9 ? 0.6 : 1.4) : 0.7) / k; c.stroke(q.path); }); yield weigh(q); }
 };
 // Обводка земли под указателем: на своём прозрачном листе, сама карта не перерисовывается
 const mark = () => {
@@ -865,10 +875,10 @@ const point = (x, y) => {
   const wet = wetAt(a, b); if (wet) hit = undefined;
   if (wet && wet.kind !== "sea") {
     if (state.hover) { state.hover = null; draw(); }
-    const tip = $("tip"), name = document.createElement("b"), more = document.createElement("span"); name.textContent = wet.name; more.textContent = wet.kind === "dry" ? "Высохшее дно Аральского моря" : /озеро|море/i.test(wet.name) ? "" : "Озеро"; tip.replaceChildren(name, more); tip.hidden = false;
+    const tip = $("tip"), name = document.createElement("b"), more = document.createElement("span"); name.textContent = wet.name; more.textContent = wet.kind === "dry" ? wet.name === "Аралкум" ? "Высохшее дно Аральского моря" : "" : /озеро|море|пролив/i.test(wet.name) ? "" : "Озеро"; tip.replaceChildren(name, more); tip.hidden = false;
     tip.style.transform = `translate(${Math.max(6, x + 16 + tip.offsetWidth > W ? x - 12 - tip.offsetWidth : x + 16)}px, ${Math.max(6, y + 16 + tip.offsetHeight > H ? y - 12 - tip.offsetHeight : y + 16)}px)`; return;
   }
-  const sunk = hit?.tribe && shelfOf(state.year).find(under), lost = sunk && !(state.now ?? []).some(under) ? sunk : null;
+  const sunk = hit?.tribe && shelfOf(state.year).find(l => l.name !== "Дно озёр" && under(l)), lost = sunk && !(state.now ?? []).some(under) ? sunk : null;
   const held = hit && heldNow().find(h => (!h.trim || h.owner === hit.key) && inside(h.rings, a, b));
   const own = hit && !hit.tribe ? hit.key : null; if (own !== state.hover) { state.hover = own; draw(); } // выделяются только государства, у народов одно описание
   const tip = $("tip"); tip.hidden = !hit; if (!hit) return;
