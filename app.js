@@ -105,7 +105,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820042, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820043, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -814,7 +814,7 @@ const step = by => { state.step = by; setYear(fromLine(Math.max(toLine(FIRST), M
 $("steps").append(...STEPS.map(by => { const b = document.createElement("button"); b.dataset.by = by; b.textContent = (by < 0 ? "−" : "+") + Math.abs(by); b.setAttribute("aria-label", (by < 0 ? "Назад, лет: " : "Вперёд, лет: ") + Math.abs(by)); b.onclick = () => step(by); return b; }));
 $("steps").children[3].after($("goto"));
 $("home").onclick = () => setRegion("w");
-$("marks").append(...[-3000, -2000, -1000, 1, 1000, 2000].map(y => { const s = document.createElement("span"); s.style.left = share(y) + "%"; s.textContent = y < 0 ? -y + " до н. э." : y; return s; }));
+$("marks").append(...[-8000, -7000, -6000, -5000, -4000, -3000, -2000, -1000, 1, 1000, 2000].map(y => { const s = document.createElement("span"); s.style.left = share(y) + "%"; s.textContent = y < 0 ? -y + " до н. э." : y; return s; }));
 $("slider").min = toLine(FIRST); $("slider").max = LAST;
 $("slider").addEventListener("input", e => setYear(fromLine(+e.target.value)));
 const goYear = () => { const n = Math.round(+$("want").value); if (n > 0) setYear(n * +$("era").value); $("want").value = Math.abs(state.year); };

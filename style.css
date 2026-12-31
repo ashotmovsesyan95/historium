@@ -65,9 +65,13 @@ h2 { margin: 0 0 6px; font-size: 15px; }
   #bar > button { grid-column: span 2; order: 1; justify-self: stretch; }
   #goto { grid-column: span 6; order: 1; margin: 0; }
   #goto input, #goto select { font-size: 16px; }
-  #marks span:nth-child(2) { display: none; }
+  #marks span:nth-child(even) { display: none; }
 }
 @media (max-width: 600px) {
+  #marks { font-size: 11px; }
+  #marks span { display: none; }
+  #marks span:nth-child(3n+1):not(:nth-child(10)), #marks span:nth-child(9), #marks span:nth-child(11) { display: inline; }
+  #marks span:first-child { transform: translateX(-35%); }
   #card { max-width: 215px; padding: 7px 12px 8px; }
   #card p { font-size: 13px; }
   h1 { font-size: 24px; }
