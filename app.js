@@ -107,7 +107,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820059, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820060, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -641,11 +641,11 @@ const names = function* (o) {
   }
   // Места с карточкой видны при любом увеличении; без свободного места и на мелкой карте в телефоне остаётся одна точка
   c.font = sans(13, 600);
-  for (const p of PLACES) {
-    if (state.year < p.from || state.year > p.to) continue;
-    const [x, y] = geo(...p.at); if (x < 0 || x > W || y < 0 || y > H) continue;
+  const dots = PLACES.filter(p => state.year >= p.from && state.year <= p.to).map(p => [p, ...geo(...p.at)]).filter(([, x, y]) => x >= 0 && x <= W && y >= 0 && y <= H);
+  for (const [, x, y] of dots) taken.push([x - 8, y - 8, 16, 16]);
+  for (const [p, x, y] of dots) {
     const w = c.measureText(p.name).width, side = view.k < 2.5 ? undefined : [x + 10, x - 10 - w].find(q => free(q, y - 9, w, 18));
-    taken.push([x - 8, y - 8, 16, 16]); if (side !== undefined) taken.push([side - 2, y - 9, w + 4, 18]);
+    if (side !== undefined) taken.push([side - 2, y - 9, w + 4, 18]);
     put({ kind: "place", place: p, text: side === undefined ? "" : p.name, x, y, w, dx: (side ?? x) - x });
   }
   if (view.k >= 9) {
@@ -877,7 +877,7 @@ canvas.addEventListener("pointermove", e => {
   if (other) { const d = q => Math.hypot(q[0] - other[0], q[1] - other[1]) || 1; return zoomAt((now[0] + other[0]) / 2, (now[1] + other[1]) / 2, d(now) / d(old)); }
   $("tip").hidden = true; view.x -= (now[0] - old[0]) / view.k; view.y -= (now[1] - old[1]) / view.k; hold(view); draw(); settle(160);
 });
-const lift = e => { if (!fingers.delete(e.pointerId)) return; if (!fingers.size) canvas.classList.remove("drag"); if (e.type === "pointerup" && moved < 5) { const p = placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 11 : view.k < 2.5 ? 8 : 16); const land = p ? null : stateAt(e.offsetX, e.offsetY); openCard({ place: p ?? null, land }, false, [e.offsetX, e.offsetY]); if (p || land) $("tip").hidden = true; else point(e.offsetX, e.offsetY); } };
+const lift = e => { if (!fingers.delete(e.pointerId)) return; if (!fingers.size) canvas.classList.remove("drag"); if (e.type === "pointerup" && moved < 5) { const p = placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 11 : view.k < 2.5 ? 8 : 16); const land = p || !LAND_CARDS ? null : stateAt(e.offsetX, e.offsetY); openCard({ place: p ?? null, land }, false, [e.offsetX, e.offsetY]); if (p || land) $("tip").hidden = true; else point(e.offsetX, e.offsetY); } };
 canvas.addEventListener("pointerup", lift); canvas.addEventListener("pointercancel", lift);
 canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { $("tip").hidden = true; if (state.hover) { state.hover = null; draw(); } } });
 canvas.addEventListener("dblclick", e => zoomAt(e.offsetX, e.offsetY, 1.8));
@@ -892,7 +892,8 @@ const placeAt = (x, y, near) => {
   }
   return best ?? label;
 };
-// Карточка справа (на телефоне снизу): место с рисунком или страна. Годы, площадь и соседи по времени посчитаны по самим картам (lives.json)
+// Карточка слева (на телефоне снизу): место с рисунком или страна. Годы, площадь и соседи по времени посчитаны по самим картам (lives.json)
+const LAND_CARDS = false; // карточки стран пока выключены, у стран только подсказка
 let lives = null, livesJob = null;
 const make = (tag, text = "", more = {}) => Object.assign(document.createElement(tag), { textContent: text }, more);
 const calledAt = (key, y) => RECENT.CALLED.find(q => q[0] === key && q[1] <= y && y <= q[2])?.[3] ?? key;
@@ -924,7 +925,7 @@ const areaChart = (run, colour) => {
 const fillPlace = p => {
   const facts = make("dl"), credit = make("p", "Источник: ", { className: "credit" }), owner = state.base && topLand(p.at[0], -merc(p.at[1]));
   for (const [name, value] of p.facts) facts.append(make("dt", name), make("dd", value));
-  if (owner) { const dd = make("dd", "", { className: "chips" }); dd.append(make("button", called(owner.key), { type: "button", onclick: () => openCard({ land: owner.key }) })); facts.append(make("dt", "Чья земля"), dd); }
+  if (owner) { const dd = make("dd", "", { className: "chips" }); if (LAND_CARDS) dd.append(make("button", called(owner.key), { type: "button", onclick: () => openCard({ land: owner.key }) })); else { dd.className = ""; dd.textContent = called(owner.key); } facts.append(make("dt", "Чья земля"), dd); }
   credit.append(make("a", p.source[0], { href: p.source[1], target: "_blank", rel: "noopener" }));
   $("placeText").replaceChildren(make("h2", p.name), make("p", `${p.kind}, ${p.years}`, { className: "when" }), make("p", p.text), facts, credit);
 };
