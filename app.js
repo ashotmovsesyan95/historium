@@ -105,7 +105,7 @@ const build = (json, snap, whole, year) => {
 };
 // Карты лежат на самом сайте, в папке maps: b — весь мир для общего вида, d — те же годы подробно, t — племена.
 // В одном файле несколько соседних карт, одинаковые контуры записаны один раз. PACKS: с какого года начинается каждый файл
-const STAMP = 1798820047, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
+const STAMP = 1798820048, PACKS = {"b":[-3400,-46,358,623,800,961,1147,1279,1407,1497,1564,1632,1687,1734,1775,1797,1811,1815,1830,1842,1857,1861,1872,1877,1897,1912,1922,1936,1939,1948,1973,1976,2024],"d":[-3400,-91,184,426,626,757,884,1003,1147,1236,1314,1402,1463,1512,1564,1612,1653,1696,1734,1769,1792,1800,1806,1813,1821,1822,1830,1840,1850,1857,1864,1868,1876,1885,1890,1903,1912,1918,1920,1928,1936,1944,1946,1956,1961,1990,1996]};
 const packs = new Map();
 const readMap = name => {
   if (packs.has(name)) { const v = packs.get(name); packs.delete(name); packs.set(name, v); return v; }
@@ -235,6 +235,11 @@ const raised = (l, year) => {
   for (const o of by.values()) o.path = pathOf(o.rings);
   return [...by.values()];
 };
+// Ледник лежит поверх всех: людей на нём не было
+const iceOf = year => TRIBES.ICE.filter(q => q.from <= year && year <= q.to).map(q => {
+  if (!q.land) { const rings = q.rings.map(r => r.map(([a, b]) => [a, -merc(b)])), all = rings.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]); q.land = { ...wildLand(EMPTY), raised: true, swap: true, empty: true, rings, path: pathOf(rings), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; }
+  return { ...q.land };
+});
 // SWAP: внутри рамки этот народ назван неверно: кусок его контура со скруглёнными углами отходит настоящему хозяину
 const swapped = (l, year) => TRIBES.SWAP.filter(q => q[0] === l.key && q[1] <= year && year <= q[2]).flatMap(q => {
   const key = q[4] === "-" ? EMPTY : q[4]; if (q[3] === "*") return [{ ...wildLand(key), raised: true, swap: true, empty: q[4] === "-", box: l.box, area: l.area, rings: l.rings, path: l.path }];
@@ -343,7 +348,7 @@ const compose = (base, lands, year) => {
     const kept = l.rings.filter(r => { const x = r.reduce((s, p) => s + p[0], 0) / r.length, y = r.reduce((s, p) => s + p[1], 0) / r.length; return !(inside([r], x, y) && !inUnion(l.rings, x, y) && inUnion(own.rings, x, y)); });
     if (kept.length < l.rings.length) { l.filled = l.rings.length - kept.length; l.rings = kept; l.path = pathOf(kept); }
   }
-  const all = [...spots.flatMap(l => [l, ...swapped(l, year)]), ...drawn.flatMap(l => [l, ...swapped(l, year), ...(!l.own && RAISE.has(l.key) ? raised(l, year).flatMap(q => [q, ...swapped(q, year)]) : [])])]; composed.set(id, all); if (composed.size > 40) composed.delete(composed.keys().next().value);
+  const all = [...spots.flatMap(l => [l, ...swapped(l, year)]), ...drawn.flatMap(l => [l, ...swapped(l, year), ...(!l.own && RAISE.has(l.key) ? raised(l, year).flatMap(q => [q, ...swapped(q, year)]) : [])]), ...iceOf(year)]; composed.set(id, all); if (composed.size > 40) composed.delete(composed.keys().next().value);
   return all;
 };
 const showTribes = () => {
